@@ -1,0 +1,21 @@
+{
+  "name": "Gym Planner",
+  "short_name": "Gym Planner",
+  "description": "Plan workouts, show up on time, and train with your AI gym buddy.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0c0a09",
+  "theme_color": "#10b981",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

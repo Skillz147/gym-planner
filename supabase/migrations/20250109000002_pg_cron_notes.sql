@@ -1,0 +1,26 @@
+-- Optional: pg_cron on Supabase (Pro plan) to invoke the send-reminders Edge Function every 5 minutes.
+-- Replace placeholders before running in SQL editor:
+--
+-- select cron.schedule(
+--   'gym-planner-send-reminders',
+--   '*/5 * * * *',
+--   $$
+--   select net.http_post(
+--     url := 'https://<project-ref>.supabase.co/functions/v1/send-reminders',
+--     headers := jsonb_build_object(
+--       'Content-Type', 'application/json',
+--       'Authorization', 'Bearer <SUPABASE_SERVICE_ROLE_KEY>',
+--       'x-cron-secret', '<CRON_SECRET>'
+--     ),
+--     body := '{}'::jsonb
+--   );
+--   $$
+-- );
+--
+-- Alternative: use cron-job.org to POST to your deployed app:
+--   POST https://<your-app>/api/cron/reminders
+--   Header: x-cron-secret: <CRON_SECRET>
+--
+-- Both paths are idempotent via notification_deliveries.idempotency_key.
+
+comment on table public.notification_deliveries is 'Push delivery log; idempotency_key prevents duplicate sends.';

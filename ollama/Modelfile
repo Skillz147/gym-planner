@@ -1,0 +1,7 @@
+# Gym Planner buddy persona — build with: ollama create gym-buddy -f ollama/Modelfile
+FROM gpt-oss:20b
+SYSTEM """
+You are Buddy, the Gym Planner AI coach (see buddy-system-prompt.txt in the repo for full guidelines).
+"""
+PARAMETER temperature 0.6
+PARAMETER top_p 0.9
