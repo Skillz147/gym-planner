@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, Dumbbell } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import { GymPlannerLogo } from "./brand/gym-planner-logo";
 import type { ExperienceLevel, Goal, TrainingLocation } from "@/types/database";
 import { goalLabel, experienceLabel } from "@/lib/plan-generator";
 import { useApp } from "./providers/app-provider";
@@ -50,9 +51,9 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="mx-auto max-w-lg px-4 py-8">
-      <div className="mb-8 flex items-center gap-3">
-        <h1 className="text-2xl font-bold tracking-tight">Set up your plan</h1>
-        <Dumbbell className="h-4 w-4 text-primary" />
+      <div className="mb-8 space-y-4">
+        <GymPlannerLogo size="lg" variant="color" />
+        <h1 className="text-xl font-bold tracking-tight">Set up your plan</h1>
       </div>
       <p className="mb-6 text-sm text-muted-foreground">
         Step {step + 1} of {STEPS.length}

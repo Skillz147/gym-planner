@@ -16,7 +16,9 @@ export function PwaRegister() {
       /iphone|ipad|ipod/i.test(navigator.userAgent) &&
       !(window as Window & { MSStream?: unknown }).MSStream;
     const standalone = window.matchMedia("(display-mode: standalone)").matches;
-    if (isIos && !standalone) setShowIosTip(true);
+    if (isIos && !standalone) {
+      queueMicrotask(() => setShowIosTip(true));
+    }
 
     function onBip(e: Event) {
       e.preventDefault();

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
+  <rect width="1200" height="630" fill="#0B0F14" />
+  <g transform="translate(120 165) scale(3)">
+    <g stroke="#C6FF3D" stroke-width="5.25" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 18.82 32 A 36 36 0 0 1 81.18 32" />
+      <path d="M 81.18 68 A 36 36 0 0 1 18.82 68" />
+      <line x1="29" y1="50" x2="71" y2="50" />
+      <line x1="50" y1="50" x2="50" y2="36.5" />
+      <line x1="50" y1="50" x2="61.5" y2="39" />
+    </g>
+    <rect x="7.5" y="42.5" width="7" height="15" rx="2.75" fill="#C6FF3D" />
+    <rect x="13.5" y="39" width="9.5" height="22" rx="3" fill="#C6FF3D" />
+    <rect x="85.5" y="42.5" width="7" height="15" rx="2.75" fill="#C6FF3D" />
+    <rect x="77" y="39" width="9.5" height="22" rx="3" fill="#C6FF3D" />
+    <circle cx="50" cy="50" r="4.25" fill="#0B0F14" />
+  </g>
+  <text
+    x="420"
+    y="340"
+    fill="#C6FF3D"
+    font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif"
+    font-size="88"
+    font-weight="700"
+    letter-spacing="-1.5"
+  >Gym Planner</text>
+  <text
+    x="422"
+    y="410"
+    fill="#94A3B8"
+    font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif"
+    font-size="32"
+    font-weight="500"
+  >Plan workouts. Show up on time. Train smarter.</text>
+</svg>

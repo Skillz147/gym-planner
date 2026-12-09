@@ -10,6 +10,8 @@ import {
   Wrench,
 } from "lucide-react";
 import { OnboardingWizard } from "./onboarding-wizard";
+import { AppLoading } from "./brand/app-loading";
+import { GymPlannerLogo } from "./brand/gym-planner-logo";
 import { useApp } from "./providers/app-provider";
 import { NotConfigured } from "./ui/not-configured";
 import { cn } from "@/lib/utils";
@@ -29,11 +31,7 @@ export function AppViews() {
   const [tab, setTab] = useState<Tab>("home");
 
   if (loading || !guest) {
-    return (
-      <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-        Loading…
-      </div>
-    );
+    return <AppLoading />;
   }
 
   if (!guest.profile.onboarding_completed_at) {
@@ -579,7 +577,11 @@ function SettingsView({
       )}
       {flags.supabase && (
         <div className="space-y-2 rounded-2xl border border-border p-4">
+          <GymPlannerLogo size="sm" variant="mono" className="mb-2" />
           <p className="text-sm font-medium">Account</p>
+          <p className="text-xs text-muted-foreground">
+            Sign in to sync your plan across devices.
+          </p>
           <input
             className="w-full rounded-lg border border-border px-3 py-2 text-sm"
             placeholder="Email"

@@ -1,6 +1,16 @@
-# Gym Planner
+<p align="center">
+  <img src="public/brand/app-icon.svg" alt="Gym Planner app icon" width="120" height="120" />
+</p>
+
+<h1 align="center">Gym Planner</h1>
+
+<p align="center">
+  <img src="public/icons/og.png" alt="Gym Planner — plan workouts, show up on time" width="600" />
+</p>
 
 Open-source Progressive Web App by [Skillz147](https://github.com/Skillz147) to plan workouts, show up on time, and train with a local AI gym buddy.
+
+Brand assets live in `public/brand/` (vector mark, app icon, OG art). Regenerate PNG / PWA icons with `npm run generate:icons`.
 
 **Works with zero configuration** in **guest mode** (IndexedDB on your device). Add environment variables when you are ready for Supabase accounts, server Web Push, and Ollama Cloud AI.
 
