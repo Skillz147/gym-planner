@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Download, Share2, X } from "lucide-react";
+import { Download, Link2, Share2, X } from "lucide-react";
 import { TrophyBadge, TrophyRarityChip } from "./trophy-badge";
+import { earnPageUrl } from "@/lib/earn";
 import {
   renderTrophyPng,
   shareTrophy,
@@ -22,6 +23,7 @@ export function TrophyEarnSheet({
   const trophy = trophyById(trophyId);
   const [pending, startTransition] = useTransition();
   const [shareNote, setShareNote] = useState<string | null>(null);
+  const pageUrl = trophy ? earnPageUrl(trophy.id, athleteName) : "";
 
   if (!trophy) return null;
 
@@ -29,10 +31,12 @@ export function TrophyEarnSheet({
     if (!trophy) return;
     startTransition(async () => {
       const result = await shareTrophy({
+        id: trophy.id,
         title: trophy.title,
         body: trophy.body,
         rarity: trophy.rarity,
         athleteName,
+        pageUrl,
       });
       setShareNote(
         result === "shared"
@@ -41,6 +45,17 @@ export function TrophyEarnSheet({
             ? "Copied to clipboard"
             : "Couldn’t share",
       );
+    });
+  }
+
+  function onCopyLink() {
+    startTransition(async () => {
+      try {
+        await navigator.clipboard.writeText(pageUrl);
+        setShareNote("Earn page link copied");
+      } catch {
+        setShareNote("Couldn’t copy link");
+      }
     });
   }
 
@@ -130,6 +145,18 @@ export function TrophyEarnSheet({
               Save PNG
             </button>
           </div>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={onCopyLink}
+            className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl border border-white/10 px-3 py-2.5 text-xs font-semibold text-slate-300 disabled:opacity-60"
+          >
+            <Link2 className="h-3.5 w-3.5" />
+            Copy public earn page
+          </button>
+          <p className="mt-2 break-all text-center text-[10px] text-slate-600">
+            {pageUrl}
+          </p>
 
           {shareNote && (
             <p className="mt-3 text-center text-xs text-slate-400">{shareNote}</p>

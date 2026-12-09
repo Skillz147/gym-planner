@@ -25,6 +25,8 @@ Gym Planner is an offline-first workout planner with an AI trainer, country-awar
 
 - [Home / App](/): Open the planner (schedule, log, gears, AI buddy).
 - [About](/about): What Gym Planner is and who it is for.
+- [Trophy catalog](/earn): Hard-earned trophies (no participation medals).
+- [Example earn sheet](/earn/streak_7): Public share page for a trophy.
 - [Sitemap](/sitemap.xml)
 - [Robots](/robots.txt)
 

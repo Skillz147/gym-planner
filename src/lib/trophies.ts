@@ -280,20 +280,25 @@ export function applyTrophyEarns(
 }
 
 export function shareTrophyText(input: {
+  id?: CheckInRewardId;
   title: string;
   body: string;
   rarity: TrophyRarity;
   athleteName?: string;
+  pageUrl?: string;
 }): string {
   const who = input.athleteName?.trim() || "I";
-  return `${who} earned the ${rarityLabel(input.rarity)} trophy “${input.title}” on Gym Planner.\n${input.body}\n\nEarn yours by showing up — streaks die if you miss a day.`;
+  const link = input.pageUrl ? `\n\n${input.pageUrl}` : "";
+  return `${who} earned the ${rarityLabel(input.rarity)} trophy “${input.title}” on Gym Planner.\n${input.body}\n\nEarn yours by showing up — streaks die if you miss a day.${link}`;
 }
 
 export async function shareTrophy(input: {
+  id?: CheckInRewardId;
   title: string;
   body: string;
   rarity: TrophyRarity;
   athleteName?: string;
+  pageUrl?: string;
 }): Promise<"shared" | "copied" | "failed"> {
   const text = shareTrophyText(input);
   try {
@@ -301,6 +306,7 @@ export async function shareTrophy(input: {
       await navigator.share({
         title: `${input.title} · Gym Planner`,
         text,
+        url: input.pageUrl,
       });
       return "shared";
     }

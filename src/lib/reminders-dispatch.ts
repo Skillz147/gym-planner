@@ -76,7 +76,7 @@ export async function dispatchDueReminders(now = new Date()): Promise<DispatchRe
         {
           title: `${((p.buddy_profile ?? {}) as { trainer_name?: string }).trainer_name?.trim() || "Buddy"}: week in review`,
           body: "Open Gym Planner to see sessions completed and what's next.",
-          url: "/dashboard",
+          url: "/?tab=home&review=1",
           tag: key,
         },
         "weekly_summary",

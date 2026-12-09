@@ -44,8 +44,13 @@ import { TrophyEarnSheet } from "./trophy-earn-sheet";
 import { ProfileEditSheet } from "./profile-edit-sheet";
 import { ProfileSummaryCard } from "./profile-summary-card";
 import { DietSheet } from "./diet-sheet";
+import { GymMode } from "./gym-mode";
+import { SessionShareSheet } from "./session-share-sheet";
+import { WeekReviewSheet } from "./week-review-sheet";
 import { PwaRegister } from "./pwa-register";
 import { buildCheckInSnapshot } from "@/lib/check-in";
+import type { SessionShareInput } from "@/lib/session-share";
+import { isLocalSunday } from "@/lib/week-review";
 import type { CheckInRewardId, GuestTrophy } from "@/lib/guest/types";
 import {
   migrateGuestIfNeeded,
@@ -62,6 +67,10 @@ const TABS: Tab[] = ["home", "schedule", "log", "equipment", "settings"];
 
 function readStoredTab(): Tab {
   try {
+    if (typeof window !== "undefined") {
+      const fromUrl = new URLSearchParams(window.location.search).get("tab");
+      if (fromUrl && (TABS as string[]).includes(fromUrl)) return fromUrl as Tab;
+    }
     const raw = localStorage.getItem(TAB_STORAGE_KEY);
     if (raw && (TABS as string[]).includes(raw)) return raw as Tab;
   } catch {
@@ -77,6 +86,11 @@ export function AppViews() {
   );
   const [rewardsOpen, setRewardsOpen] = useState(false);
   const [dietOpen, setDietOpen] = useState(false);
+  const [weekReviewOpen, setWeekReviewOpen] = useState(false);
+  const [gymModeOpen, setGymModeOpen] = useState(false);
+  const [sessionShare, setSessionShare] = useState<SessionShareInput | null>(
+    null,
+  );
   const [celebrateId, setCelebrateId] = useState<CheckInRewardId | null>(null);
 
   function setTab(next: Tab) {
@@ -99,6 +113,16 @@ export function AppViews() {
       if (did) void refreshGuest();
     });
   }, [guest, user, flags.supabase, refreshGuest]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("review") === "1") setWeekReviewOpen(true);
+    if (params.get("gym") === "1") {
+      setTab("log");
+      setGymModeOpen(true);
+    }
+  }, []);
 
   // Buddy auto-books the calendar (no chat) once plan + intro exist
   useEffect(() => {
@@ -151,34 +175,53 @@ export function AppViews() {
   }
 
   const rewardSnap = buildCheckInSnapshot(guest.checkIn, guest.profile.timezone);
+  const logTarget = resolveActiveLogTarget(guest);
+  const hideChrome = gymModeOpen;
 
   return (
   <BuddyChatProvider>
   <div className="flex h-dvh flex-1 flex-col overflow-hidden">
-    <AppHeader
-      onSignIn={() => setTab("settings")}
-      onOpenSettings={() => setTab("settings")}
-      onOpenRewards={() => setRewardsOpen(true)}
-      onOpenDiet={() => setDietOpen(true)}
-      prestige={rewardSnap.points}
-      trophyCount={rewardSnap.trophyCount}
-      hasDietPlan={Boolean(guest.dietPlan)}
-    />
-  <div className="flex min-h-0 flex-1 flex-col pb-20">
+    {!hideChrome && (
+      <AppHeader
+        onSignIn={() => setTab("settings")}
+        onOpenSettings={() => setTab("settings")}
+        onOpenRewards={() => setRewardsOpen(true)}
+        onOpenDiet={() => setDietOpen(true)}
+        prestige={rewardSnap.points}
+        trophyCount={rewardSnap.trophyCount}
+        hasDietPlan={Boolean(guest.dietPlan)}
+      />
+    )}
+  <div className={cn("flex min-h-0 flex-1 flex-col", !hideChrome && "pb-20")}>
     <div className="flex-1 overflow-y-auto">
       {tab === "home" && (
         <HomeView
           guest={guest}
           onRefresh={refreshGuest}
           onTrophiesEarned={queueTrophyCelebration}
+          onOpenWeekReview={() => setWeekReviewOpen(true)}
+          onStartGymMode={() => {
+            setTab("log");
+            setGymModeOpen(true);
+          }}
         />
       )}
-      {tab === "schedule" && <ScheduleView guest={guest} />}
+      {tab === "schedule" && (
+        <ScheduleView
+          guest={guest}
+          onStartGymMode={() => {
+            setTab("log");
+            setGymModeOpen(true);
+          }}
+        />
+      )}
       {tab === "log" && (
         <LogView
           guest={guest}
           onRefresh={refreshGuest}
           onTrophiesEarned={queueTrophyCelebration}
+          onStartGymMode={() => setGymModeOpen(true)}
+          onSessionShared={setSessionShare}
         />
       )}
       {tab === "equipment" && (
@@ -210,6 +253,16 @@ export function AppViews() {
       dietPlan={guest.dietPlan}
       onRefresh={refreshGuest}
     />
+    <WeekReviewSheet
+      open={weekReviewOpen}
+      onClose={() => setWeekReviewOpen(false)}
+      guest={guest}
+    />
+    <SessionShareSheet
+      open={Boolean(sessionShare)}
+      summary={sessionShare}
+      onClose={() => setSessionShare(null)}
+    />
     {celebrateId && (
       <TrophyEarnSheet
         trophyId={celebrateId}
@@ -219,7 +272,19 @@ export function AppViews() {
         onClose={() => setCelebrateId(null)}
       />
     )}
-    <BuddyWidget />
+    {gymModeOpen && logTarget && (
+      <GymMode
+        open={gymModeOpen}
+        guest={guest}
+        target={logTarget}
+        onClose={() => setGymModeOpen(false)}
+        onRefresh={refreshGuest}
+        onTrophiesEarned={queueTrophyCelebration}
+        onSessionShared={setSessionShare}
+      />
+    )}
+    {!hideChrome && <BuddyWidget />}
+    {!hideChrome && (
     <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-border/80 bg-background/92 backdrop-blur-md">
       <div className="mx-auto flex max-w-lg">
         {(
@@ -245,6 +310,7 @@ export function AppViews() {
         ))}
       </div>
     </nav>
+    )}
   </div>
   </div>
   </BuddyChatProvider>
@@ -255,16 +321,21 @@ function HomeView({
   guest,
   onRefresh,
   onTrophiesEarned,
+  onOpenWeekReview,
+  onStartGymMode,
 }: {
   guest: NonNullable<ReturnType<typeof useApp>["guest"]>;
   onRefresh: () => Promise<void>;
   onTrophiesEarned?: (trophies: GuestTrophy[]) => void;
+  onOpenWeekReview: () => void;
+  onStartGymMode: () => void;
 }) {
   const plan = guest.plan;
   const next = guest.sessions.find(
     (s) => s.status === "planned" && new Date(s.scheduled_at) > new Date(),
   );
   const sessionsCompleted = guest.sessions.filter((s) => s.status === "completed").length;
+  const showSundayNudge = isLocalSunday(guest.profile.timezone);
 
   return (
     <div className="space-y-6 px-4 py-6">
@@ -305,14 +376,43 @@ function HomeView({
       <section className="rounded-3xl border border-border bg-gradient-to-br from-primary/12 via-card to-card p-5">
         <h3 className="font-display text-lg font-semibold">Next session</h3>
         {next ? (
-          <p className="mt-2 text-sm font-medium">
-            {formatInTimezone(next.scheduled_at, guest.profile.timezone)}
-          </p>
+          <>
+            <p className="mt-2 text-sm font-medium">
+              {formatInTimezone(next.scheduled_at, guest.profile.timezone)}
+            </p>
+            <button
+              type="button"
+              onClick={onStartGymMode}
+              className="mt-4 w-full rounded-2xl bg-primary py-3 text-sm font-semibold text-primary-foreground"
+            >
+              Start Gym Mode
+            </button>
+          </>
         ) : (
           <p className="mt-2 text-sm text-muted-foreground">
             Buddy is booking your week — open Schedule in a moment.
           </p>
         )}
+      </section>
+
+      <section className="rounded-3xl border border-border bg-card p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h3 className="font-display text-lg font-semibold">Week in review</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {showSundayNudge
+                ? "Sunday check — sessions, check-ins, and one tip."
+                : "Last 7 days of training + check-ins."}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenWeekReview}
+            className="shrink-0 rounded-full border border-border px-3 py-1.5 text-xs font-semibold"
+          >
+            Open
+          </button>
+        </div>
       </section>
 
       {plan && (
@@ -339,10 +439,14 @@ function LogView({
   guest,
   onRefresh,
   onTrophiesEarned,
+  onStartGymMode,
+  onSessionShared,
 }: {
   guest: NonNullable<ReturnType<typeof useApp>["guest"]>;
   onRefresh: () => Promise<void>;
   onTrophiesEarned?: (trophies: GuestTrophy[]) => void;
+  onStartGymMode: () => void;
+  onSessionShared?: (summary: SessionShareInput) => void;
 }) {
   const target = useMemo(() => resolveActiveLogTarget(guest), [guest]);
   const [pending, startTransition] = useTransition();
@@ -420,17 +524,40 @@ function LogView({
 
   function finishSession() {
     if (!target || loggedSets.length === 0) return;
+    const setsSnapshot = loggedSets;
+    const exerciseIds = new Set(setsSnapshot.map((s) => s.exercise_id));
+    const completedAt = new Date();
+    const durationMinutes = Math.max(
+      1,
+      Math.round(
+        (completedAt.getTime() - new Date(startedAt).getTime()) / 60_000,
+      ),
+    );
     startTransition(async () => {
       const { newlyEarned } = await addGuestWorkout({
         id: crypto.randomUUID(),
         user_plan_day_id: target.planDay.id,
         scheduled_session_id: target.session.id,
         started_at: startedAt,
-        completed_at: new Date().toISOString(),
-        sets: loggedSets,
+        completed_at: completedAt.toISOString(),
+        sets: setsSnapshot,
       });
       setLoggedSets([]);
       await onRefresh();
+      onSessionShared?.({
+        title: target.title,
+        athleteName:
+          guest.buddyProfile?.preferred_name || guest.profile.display_name,
+        setCount: setsSnapshot.length,
+        exerciseCount: exerciseIds.size,
+        durationMinutes,
+        lifts: target.lifts,
+        whenLabel: formatInTimezone(
+          completedAt.toISOString(),
+          guest.profile.timezone,
+          "EEE, MMM d · h:mm a",
+        ),
+      });
       if (newlyEarned.length) onTrophiesEarned?.(newlyEarned);
     });
   }
@@ -472,6 +599,16 @@ function LogView({
                 Already logged for this session
               </p>
             )}
+            <button
+              type="button"
+              onClick={onStartGymMode}
+              className="mt-3 w-full rounded-2xl bg-primary py-3 text-sm font-semibold text-primary-foreground"
+            >
+              Start Gym Mode
+            </button>
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              Big timers, rest countdown, stay-awake when the browser allows it.
+            </p>
           </div>
 
           {exercises.map(({ row, meta }) => {

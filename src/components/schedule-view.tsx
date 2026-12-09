@@ -35,7 +35,13 @@ function dayHeading(isoUtc: string, timezone: string, todayKey: string): string 
   return formatInTimezone(isoUtc, timezone, "EEEE, MMM d");
 }
 
-export function ScheduleView({ guest }: { guest: GuestStore }) {
+export function ScheduleView({
+  guest,
+  onStartGymMode,
+}: {
+  guest: GuestStore;
+  onStartGymMode?: () => void;
+}) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const tz = guest.profile.timezone;
   const todayKey = localDateKey(tz);
@@ -193,6 +199,14 @@ export function ScheduleView({ guest }: { guest: GuestStore }) {
         workout={selected?.workout ?? null}
         exercises={guest.exercises}
         onClose={() => setSelectedId(null)}
+        onStartGymMode={
+          onStartGymMode
+            ? () => {
+                setSelectedId(null);
+                onStartGymMode();
+              }
+            : undefined
+        }
       />
     </div>
   );
@@ -207,6 +221,7 @@ function SessionDetailSheet({
   workout,
   exercises,
   onClose,
+  onStartGymMode,
 }: {
   open: boolean;
   timezone: string;
@@ -216,6 +231,7 @@ function SessionDetailSheet({
   workout: SessionWorkout | null;
   exercises: GuestStore["exercises"];
   onClose: () => void;
+  onStartGymMode?: () => void;
 }) {
   if (!open || !sessionId || !scheduledAt || !workout) return null;
 
@@ -314,6 +330,16 @@ function SessionDetailSheet({
               </li>
             ))}
           </ol>
+
+          {onStartGymMode ? (
+            <button
+              type="button"
+              onClick={onStartGymMode}
+              className="mt-4 mb-2 w-full rounded-2xl bg-primary py-3.5 text-sm font-semibold text-primary-foreground"
+            >
+              Start Gym Mode
+            </button>
+          ) : null}
         </div>
       </section>
     </div>

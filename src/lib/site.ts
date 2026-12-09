@@ -47,6 +47,12 @@ export const publicRoutes = [
     changeFrequency: "monthly" as const,
     priority: 0.8,
   },
+  {
+    path: "/earn",
+    title: "Gym Planner trophy catalog",
+    changeFrequency: "monthly" as const,
+    priority: 0.7,
+  },
 ] as const;
 
 export function getSiteUrl(): string {
