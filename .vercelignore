@@ -50,8 +50,8 @@ playwright-report
 blob-report
 playwright
 
-# Supabase is managed outside Vercel (CLI / dashboard) — not required to build the app
-supabase
+# Root Supabase project only (migrations/functions) — NOT src/lib/supabase/*
+/supabase/
 
 # Local model packaging only — buddy-system-prompt.txt MUST stay (loaded at runtime)
 ollama/Modelfile
