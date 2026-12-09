@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -15,19 +16,17 @@ export async function generateStaticParams() {
   return allEarnTrophies().map((t) => ({ trophyId: t.id }));
 }
 
+/** Metadata from the trophy id only — keep searchParams out of the static shell. */
 export async function generateMetadata({
   params,
-  searchParams,
-}: PageProps): Promise<Metadata> {
+}: {
+  params: Promise<{ trophyId: string }>;
+}): Promise<Metadata> {
   const { trophyId } = await params;
-  const { name } = await searchParams;
   const trophy = resolveEarnTrophy(trophyId);
   if (!trophy) return { title: "Trophy" };
 
-  const who = name?.trim() || null;
-  const title = who
-    ? `${who} earned ${trophy.title}`
-    : `${trophy.title} · Gym Planner trophy`;
+  const title = `${trophy.title} · Gym Planner trophy`;
   const description = `${trophy.body} ${trophy.requirement}. +${trophy.prestige} prestige.`;
 
   return {
@@ -37,8 +36,10 @@ export async function generateMetadata({
     openGraph: {
       title,
       description,
-      url: earnPageUrl(trophy.id, who ?? undefined),
-      images: [{ url: "/icons/og.png", width: 1200, height: 630, alt: trophy.title }],
+      url: earnPageUrl(trophy.id),
+      images: [
+        { url: "/icons/og.png", width: 1200, height: 630, alt: trophy.title },
+      ],
     },
     twitter: {
       card: "summary_large_image",
@@ -49,7 +50,19 @@ export async function generateMetadata({
   };
 }
 
-export default async function EarnTrophyPage({ params, searchParams }: PageProps) {
+function EarnFallback() {
+  return (
+    <article className="overflow-y-auto px-5 py-8 text-foreground">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
+        Trophy earn sheet
+      </p>
+      <div className="mt-4 h-8 w-2/3 animate-pulse rounded-lg bg-muted" />
+      <div className="mt-4 h-20 w-full animate-pulse rounded-lg bg-muted" />
+    </article>
+  );
+}
+
+async function EarnTrophyContent({ params, searchParams }: PageProps) {
   const { trophyId } = await params;
   const { name } = await searchParams;
   if (!isTrophyId(trophyId)) notFound();
@@ -64,7 +77,11 @@ export default async function EarnTrophyPage({ params, searchParams }: PageProps
     "@type": "WebPage",
     name: trophy.title,
     description: trophy.body,
-    isPartOf: { "@type": "WebSite", name: siteConfig.name, url: absoluteUrl("/") },
+    isPartOf: {
+      "@type": "WebSite",
+      name: siteConfig.name,
+      url: absoluteUrl("/"),
+    },
     about: {
       "@type": "Thing",
       name: trophy.title,
@@ -119,5 +136,13 @@ export default async function EarnTrophyPage({ params, searchParams }: PageProps
         </Link>
       </div>
     </article>
+  );
+}
+
+export default function EarnTrophyPage(props: PageProps) {
+  return (
+    <Suspense fallback={<EarnFallback />}>
+      <EarnTrophyContent {...props} />
+    </Suspense>
   );
 }
