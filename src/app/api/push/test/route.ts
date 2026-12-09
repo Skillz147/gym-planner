@@ -6,11 +6,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function POST() {
   if (!isPushConfigured()) {
-    return NextResponse.json({ error: "Push not configured" }, { status: 503 });
+    return NextResponse.json({ error: "Notifications are unavailable right now." }, { status: 503 });
   }
   const supabase = await createClient();
   if (!supabase) {
-    return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
+    return NextResponse.json({ error: "Notifications are unavailable right now." }, { status: 503 });
   }
   const {
     data: { user },
@@ -36,8 +36,9 @@ export async function POST() {
     });
     return NextResponse.json({ ok: true });
   } catch (e) {
+    console.error("[push/test] send error", e);
     return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Send failed" },
+      { error: "Couldn't send a test notification right now." },
       { status: 500 },
     );
   }

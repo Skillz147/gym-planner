@@ -5,7 +5,7 @@ export async function POST(request: Request) {
   try {
     const supabase = await createClient();
     if (!supabase) {
-      return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
+      return NextResponse.json({ error: "Notifications are unavailable right now." }, { status: 503 });
     }
     const {
       data: { user },

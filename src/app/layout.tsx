@@ -22,7 +22,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Gym Planner",
   description:
-    "Multi-user gym planner with schedules, logging, and an Ollama-powered gym buddy. Works offline in guest mode.",
+    "Plan your workouts, get reminded on time, and train with your AI gym buddy. Works offline.",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
@@ -68,7 +68,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <header className="border-b border-border bg-card/50">
             <div className="mx-auto flex max-w-lg items-center justify-between px-4 py-3">
               <GymPlannerLogo size="sm" variant="color" />
-              <span className="text-xs text-muted-foreground">Skillz147 · MIT</span>
             </div>
             <ModeBanner />
             <PwaRegister />

@@ -12,12 +12,12 @@ export function ModeBanner() {
       {flags.guestMode ? (
         <span className="inline-flex items-center gap-1.5">
           <HardDrive className="h-3.5 w-3.5" />
-          Guest mode — data stays on this device until you connect Supabase.
+          Saved on this device. Create an account to sync across devices.
         </span>
       ) : (
         <span className="inline-flex items-center gap-1.5">
           <Cloud className="h-3.5 w-3.5" />
-          Cloud sign-in available — connect in Settings to sync across devices.
+          Create an account in Settings to sync across devices.
         </span>
       )}
     </div>

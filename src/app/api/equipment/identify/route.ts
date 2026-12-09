@@ -11,7 +11,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          "Vision not configured. Add OLLAMA_API_KEY for Ollama Cloud or set OLLAMA_BASE_URL for self-hosted.",
+          "Photo identification is unavailable right now.",
       },
       { status: 503 },
     );
@@ -33,8 +33,9 @@ export async function POST(request: Request) {
       : { name: "Unknown equipment", equipment_tags: [] };
     return NextResponse.json({ suggestion: parsed, raw });
   } catch (e) {
+    console.error("[equipment/identify] vision error", e);
     return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Vision failed" },
+      { error: "Photo identification is unavailable right now." },
       { status: 500 },
     );
   }

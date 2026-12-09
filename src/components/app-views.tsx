@@ -338,8 +338,8 @@ function EquipmentView({
       <h2 className="text-xl font-bold">Equipment</h2>
       {!flags.ollama && (
         <NotConfigured
-          title="AI equipment snap not configured"
-          description="Add OLLAMA_API_KEY (Ollama Cloud) or point OLLAMA_BASE_URL at self-hosted Ollama. You can still add gear manually below."
+          title="Photo identification is unavailable right now"
+          description="You can still add your equipment by name below."
         />
       )}
       <input
@@ -420,8 +420,10 @@ function BuddyView() {
       body: JSON.stringify({ messages: [...messages, userMsg], guestContext }),
     });
     if (!res.ok || !res.body) {
-      const errText = await res.text();
-      setMessages((m) => [...m, { role: "assistant", content: errText }]);
+      setMessages((m) => [
+        ...m,
+        { role: "assistant", content: "Your buddy is unavailable right now. Please try again later." },
+      ]);
       setStreaming(false);
       return;
     }
@@ -457,8 +459,8 @@ function BuddyView() {
       {!flags.ollama && (
         <NotConfigured
           className="mt-3"
-          title="Buddy not configured yet"
-          description="Set OLLAMA_API_KEY for Ollama Cloud (default base https://ollama.com) or OLLAMA_BASE_URL for self-hosted. Your plan and logs still work in guest mode."
+          title="AI buddy is unavailable right now"
+          description="Your plan, schedule and workout logs still work as normal."
         />
       )}
       <div className="mt-4 flex-1 space-y-3 overflow-y-auto rounded-2xl border border-border p-3">
@@ -482,7 +484,7 @@ function BuddyView() {
       <div className="mt-3 flex gap-2">
         <input
           className="flex-1 rounded-xl border border-border px-3 py-2 text-sm"
-          placeholder={flags.ollama ? "Message your buddy…" : "Configure Ollama to chat"}
+          placeholder={flags.ollama ? "Message your buddy…" : "Buddy unavailable"}
           disabled={!flags.ollama || streaming}
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -533,14 +535,14 @@ function SettingsView({
     if (data.user) {
       const { migrateGuestToSupabase } = await import("@/lib/guest/migrate-to-supabase");
       await migrateGuestToSupabase(supabase, data.user.id, guest);
-      setMsg("Signed in — guest data migrated to your account.");
+      setMsg("Signed in. Your plan is now synced to your account.");
     }
   }
 
   async function testPush() {
     if (!flags.push) return;
     const res = await fetch("/api/push/test", { method: "POST" });
-    setMsg(res.ok ? "Test push sent." : await res.text());
+    setMsg(res.ok ? "Test notification sent." : "Couldn't send a test notification right now.");
   }
 
   return (
@@ -557,7 +559,7 @@ function SettingsView({
         Toggle light / dark theme
       </button>
       <label className="block text-sm">
-        Timezone (IANA)
+        Time zone
         <input
           className="mt-1 w-full rounded-lg border border-border px-3 py-2 text-sm"
           value={guest.profile.timezone}
@@ -571,8 +573,8 @@ function SettingsView({
       </label>
       {!flags.supabase && (
         <NotConfigured
-          title="Cloud sync not configured"
-          description="Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to enable accounts. Guest data stays in IndexedDB until then."
+          title="Accounts are unavailable right now"
+          description="Your plan and progress are saved on this device."
         />
       )}
       {flags.supabase && (
@@ -597,7 +599,7 @@ function SettingsView({
           />
           <div className="flex gap-2">
             <button type="button" className="flex-1 rounded-lg border py-2 text-sm" onClick={() => void signIn()}>
-              Sign in & migrate guest data
+              Sign in
             </button>
             <button type="button" className="flex-1 rounded-lg bg-muted py-2 text-sm" onClick={() => void signUp()}>
               Sign up
@@ -605,44 +607,17 @@ function SettingsView({
           </div>
         </div>
       )}
-      <FeatureStatus flags={flags} />
       {flags.push && user && (
         <button
           type="button"
           onClick={() => void testPush()}
           className="w-full rounded-xl border border-border py-2 text-sm"
         >
-          Send test server push
+          Send a test notification
         </button>
-      )}
-      {!flags.push && (
-        <NotConfigured
-          title="Server push not configured"
-          description="Guest mode uses on-device reminders via the service worker. Add VAPID keys for multi-device Web Push."
-        />
       )}
       {msg && <p className="text-xs text-muted-foreground">{msg}</p>}
     </div>
-  );
-}
-
-function FeatureStatus({ flags }: { flags: ReturnType<typeof useApp>["flags"] }) {
-  const rows = [
-    ["Supabase sync", flags.supabase],
-    ["Ollama AI", flags.ollama],
-    ["Server Web Push", flags.push],
-  ];
-  return (
-    <ul className="rounded-2xl border border-border p-4 text-sm">
-      {rows.map(([label, on]) => (
-        <li key={String(label)} className="flex justify-between py-1">
-          <span>{label}</span>
-          <span className={on ? "text-emerald-600" : "text-muted-foreground"}>
-            {on ? "Ready" : "Not configured"}
-          </span>
-        </li>
-      ))}
-    </ul>
   );
 }
 

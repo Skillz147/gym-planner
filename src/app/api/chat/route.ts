@@ -5,7 +5,7 @@ import { loadBuddySystemPrompt, ollamaChatStream } from "@/lib/ollama";
 export async function POST(request: Request) {
   if (!isOllamaConfigured()) {
     return new Response(
-      "AI gym buddy is not configured. Add OLLAMA_API_KEY for Ollama Cloud (https://ollama.com) or set OLLAMA_BASE_URL for self-hosted.",
+      "AI gym buddy is unavailable right now.",
       { status: 503 },
     );
   }
@@ -16,18 +16,16 @@ export async function POST(request: Request) {
   };
 
   let context = guestContext ?? "";
-  if (isSupabaseConfigured()) {
+  if (isSupabaseConfigured() && guestContext === undefined) {
     const supabase = await createClient();
     if (!supabase) {
-      return new Response("Supabase misconfigured", { status: 503 });
+      return new Response("AI gym buddy is unavailable right now.", { status: 503 });
     }
     const {
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) {
-      return new Response("Sign in for cloud-synced buddy context, or use guest mode client context.", {
-        status: 401,
-      });
+      return new Response("Please sign in to chat with your buddy.", { status: 401 });
     }
 
     const { data: profile } = await supabase
@@ -68,7 +66,8 @@ export async function POST(request: Request) {
 
   if (!upstream.ok || !upstream.body) {
     const err = await upstream.text();
-    return new Response(err, { status: upstream.status });
+    console.error("[chat] upstream AI error", upstream.status, err);
+    return new Response("AI gym buddy is unavailable right now.", { status: 502 });
   }
 
   return new Response(upstream.body, {

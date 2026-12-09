@@ -7,7 +7,7 @@ export default function HomePage() {
       <section className="relative h-36 w-full overflow-hidden">
         <Image
           src="/images/hero.jpg"
-          alt="Person training in a gym — photo by Unsplash (see ATTRIBUTION.md)"
+          alt="Person training in a gym"
           fill
           className="object-cover"
           priority

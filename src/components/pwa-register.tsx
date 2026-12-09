@@ -42,7 +42,7 @@ export function PwaRegister() {
       )}
       {showIosTip && (
         <p className="mt-2 text-center text-[10px] text-muted-foreground">
-          iOS: Share → Add to Home Screen for offline access and web push (iOS 16.4+).
+          On iPhone: tap Share, then Add to Home Screen to install and get reminders.
         </p>
       )}
     </div>
