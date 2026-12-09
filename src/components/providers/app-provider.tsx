@@ -78,9 +78,29 @@ export function AppProvider({
     async (profile: Parameters<typeof completeGuestOnboarding>[0]) => {
       const store = await completeGuestOnboarding(profile);
       setGuestState(store);
+      const supabase = createClient();
+      if (supabase && user) {
+        await supabase
+          .from("profiles")
+          .update({
+            display_name: profile.display_name ?? store.profile.display_name,
+            experience_level: profile.experience_level,
+            goal: profile.goal,
+            days_per_week: profile.days_per_week,
+            session_length_minutes: profile.session_length_minutes,
+            preferred_training_times: profile.preferred_training_times,
+            injuries_limitations: profile.injuries_limitations,
+            training_location: profile.training_location,
+            units: profile.units,
+            onboarding_completed_at: store.profile.onboarding_completed_at,
+          })
+          .eq("id", user.id);
+        const { instantiatePlanFromTemplate } = await import("@/lib/plan-actions");
+        await instantiatePlanFromTemplate(supabase, user.id, profile);
+      }
       return store;
     },
-    [],
+    [user],
   );
 
   const value = useMemo(
