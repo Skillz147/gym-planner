@@ -28,6 +28,7 @@ export function dueRemindersForSession(
   session: SessionLike,
   now: Date,
   lookAheadMinutes = 6,
+  trainerName = "Buddy",
 ): DueReminder[] {
   if (session.status !== "planned") return [];
 
@@ -35,6 +36,7 @@ export function dueRemindersForSession(
   const windowStart = addMinutes(now, -lookAheadMinutes);
   const windowEnd = addMinutes(now, lookAheadMinutes);
   const travel = session.travel_minutes ?? 20;
+  const coach = trainerName.trim() || "Buddy";
   const due: DueReminder[] = [];
 
   const pushIfDue = (
@@ -61,7 +63,7 @@ export function dueRemindersForSession(
   pushIfDue(
     "gym_in_30",
     reminderFireAt(start, "gym_in_30"),
-    "Gym in 30 minutes",
+    `${coach}: gym in 30`,
     "Start getting ready — your workout is coming up.",
   );
 
@@ -69,7 +71,7 @@ export function dueRemindersForSession(
   pushIfDue(
     "time_to_leave",
     leaveAt,
-    "Time to leave",
+    `${coach}: time to leave`,
     `Head out now to arrive on time (${travel} min travel).`,
   );
 
@@ -78,7 +80,7 @@ export function dueRemindersForSession(
     pushIfDue(
       "missed_nudge",
       missedAt,
-      "Missed session?",
+      `${coach}: missed session?`,
       "No worries — reschedule or do a quick home backup session.",
     );
   }

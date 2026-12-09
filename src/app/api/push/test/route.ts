@@ -1,31 +1,38 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { sendWebPush } from "@/lib/push";
-import { isPushConfigured } from "@/lib/env";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { isPushConfigured } from "@/lib/env.server";
 
 export async function POST() {
   if (!isPushConfigured()) {
-    return NextResponse.json({ error: "Notifications are unavailable right now." }, { status: 503 });
+    return NextResponse.json(
+      { error: "Notifications are unavailable right now." },
+      { status: 503 },
+    );
   }
   const supabase = await createClient();
   if (!supabase) {
-    return NextResponse.json({ error: "Notifications are unavailable right now." }, { status: 503 });
+    return NextResponse.json(
+      { error: "Notifications are unavailable right now." },
+      { status: 503 },
+    );
   }
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const admin = createAdminClient();
-  const { data: sub } = await admin
+  const { data: sub } = await supabase
     .from("push_subscriptions")
     .select("*")
     .eq("user_id", user.id)
     .limit(1)
     .maybeSingle();
   if (!sub) {
-    return NextResponse.json({ error: "No subscription on this device" }, { status: 400 });
+    return NextResponse.json(
+      { error: "No subscription on this device" },
+      { status: 400 },
+    );
   }
 
   try {

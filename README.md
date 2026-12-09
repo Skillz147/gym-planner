@@ -72,7 +72,7 @@ chmod +x scripts/verify-build.sh
 1. Create a project at [supabase.com](https://supabase.com).
 2. `supabase link` && `supabase db push` (applies `supabase/migrations/*`).
 3. Enable Email auth (password + magic link).
-4. Set env: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`.
+4. Set env: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`.
 
 ### 2. Ollama (default: Cloud)
 
@@ -118,12 +118,12 @@ Sign in under **Settings** after Supabase is configured; local IndexedDB data co
 
 ## Environment reference
 
-See `.env.example` and `src/lib/env.ts` (`REQUIRED_ENV_DOCS`).
+See `.env.example` and `src/lib/env.public.ts` (`REQUIRED_ENV_DOCS`).
 
 | Variable | Required for | Notes |
 |----------|----------------|-------|
-| `NEXT_PUBLIC_SUPABASE_*` | Accounts/sync | Omit for guest-only |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server reminders | Never expose to client |
+| `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Accounts/sync | Omit for guest-only |
+| `SUPABASE_SECRET_KEY` | Server reminders | Never expose to client |
 | `OLLAMA_API_KEY` | Ollama Cloud AI | Bearer to `ollama.com` |
 | `OLLAMA_BASE_URL` | AI endpoint | Defaults to `https://ollama.com` |
 | VAPID_* | Server Web Push | Guest uses SW local notifications |

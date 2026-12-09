@@ -12,7 +12,7 @@ export type OnboardingAnswers = Pick<
   | "units"
 >;
 
-/** Pick best matching template slug from DB query results. */
+/** Pick best matching template slug from DB / seed results. */
 export function selectTemplateSlug(
   answers: OnboardingAnswers,
   availableSlugs: string[],
@@ -20,18 +20,39 @@ export function selectTemplateSlug(
   const level = answers.experience_level ?? "beginner";
   const goal = answers.goal ?? "general_fitness";
   const days = answers.days_per_week ?? 3;
+  const location = answers.training_location ?? "gym";
 
   const priority: string[] = [];
-  if (level === "beginner" && days <= 3) {
-    priority.push("beginner-3day-fullbody-ab");
+
+  if (level === "beginner") {
+    if (location === "home") priority.push("beginner-home-3day");
+    priority.push("beginner-3day-fullbody-ab", "beginner-home-3day");
   }
+
   if (level !== "beginner" && goal === "strength" && days <= 3) {
     priority.push("strength-3day-531-lite");
   }
-  if (days >= 4 && (goal === "muscle" || goal === "fat_loss")) {
+  if (
+    (level === "intermediate" || level === "advanced") &&
+    days >= 4 &&
+    (goal === "muscle" || goal === "fat_loss" || goal === "general_fitness")
+  ) {
     priority.push("intermediate-4day-upper-lower");
   }
-  priority.push("beginner-3day-fullbody-ab", "intermediate-4day-upper-lower", "strength-3day-531-lite");
+  if (level !== "beginner") {
+    priority.push("intermediate-4day-upper-lower", "strength-3day-531-lite");
+  }
+
+  // Safe fallbacks — never jump a beginner into intermediate work
+  if (level === "beginner") {
+    priority.push("beginner-3day-fullbody-ab", "beginner-home-3day");
+  } else {
+    priority.push(
+      "intermediate-4day-upper-lower",
+      "beginner-3day-fullbody-ab",
+      "beginner-home-3day",
+    );
+  }
 
   for (const slug of priority) {
     if (availableSlugs.includes(slug)) return slug;

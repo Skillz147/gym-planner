@@ -1,0 +1,728 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  Building2,
+  Camera,
+  Check,
+  ChevronRight,
+  Home,
+  ImagePlus,
+  Plus,
+  Sparkles,
+  Trash2,
+  Wrench,
+  X,
+} from "lucide-react";
+import {
+  EQUIPMENT_TAG_OPTIONS,
+  formatEquipmentTag,
+} from "@/lib/equipment-tags";
+import {
+  addGuestGym,
+  addGymEquipment,
+  deleteGuestGym,
+  deleteGymEquipment,
+  updateGymEquipment,
+} from "@/lib/guest/repository";
+import type { GuestEquipment, GuestGym, GuestStore } from "@/lib/guest/types";
+import { compressImageFile, readFileAsDataUrl } from "@/lib/image-compress";
+import { cn } from "@/lib/utils";
+import { NotConfigured } from "./ui/not-configured";
+
+type IdentifySuggestion = {
+  name: string;
+  category: string;
+  equipment_tags: string[];
+};
+
+function SheetShell({
+  open,
+  title,
+  subtitle,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  title: string;
+  subtitle?: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 mx-auto w-full max-w-lg">
+      <button
+        type="button"
+        className="absolute inset-0 bg-black/50"
+        aria-label="Close"
+        onClick={onClose}
+      />
+      <section className="absolute inset-x-0 bottom-0 z-20 flex max-h-[min(88dvh,100%)] w-full flex-col rounded-t-[1.75rem] bg-card shadow-[0_-18px_50px_rgba(0,0,0,0.55)]">
+        <div className="flex items-center justify-between px-5 pb-2 pt-4">
+          <div className="min-w-0 pr-3">
+            <p className="font-display text-xl font-bold tracking-tight">{title}</p>
+            {subtitle ? (
+              <p className="text-xs text-muted-foreground">{subtitle}</p>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+            aria-label="Close"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="space-y-3 overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2">
+          {children}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export function GearsView({
+  guest,
+  ollamaEnabled,
+  onRefresh,
+}: {
+  guest: GuestStore;
+  ollamaEnabled: boolean;
+  onRefresh: () => Promise<void>;
+}) {
+  const [activeGymId, setActiveGymId] = useState<string | null>(null);
+  const activeGym = useMemo(
+    () => guest.gyms.find((g) => g.id === activeGymId) ?? null,
+    [guest.gyms, activeGymId],
+  );
+
+  if (activeGym) {
+    return (
+      <GymDetailView
+        gym={activeGym}
+        photoBlobs={guest.photoBlobs}
+        ollamaEnabled={ollamaEnabled}
+        onBack={() => setActiveGymId(null)}
+        onRefresh={onRefresh}
+      />
+    );
+  }
+
+  return (
+    <GymListView
+      gyms={guest.gyms}
+      onOpen={setActiveGymId}
+      onRefresh={onRefresh}
+    />
+  );
+}
+
+function GymListView({
+  gyms,
+  onOpen,
+  onRefresh,
+}: {
+  gyms: GuestGym[];
+  onOpen: (id: string) => void;
+  onRefresh: () => Promise<void>;
+}) {
+  const [sheetOpen, setSheetOpen] = useState(false);
+
+  async function removeGym(id: string) {
+    if (!window.confirm("Remove this gym and its equipment?")) return;
+    await deleteGuestGym(id);
+    await onRefresh();
+  }
+
+  return (
+    <div className="space-y-5 px-4 py-6">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-2xl font-bold tracking-tight">Gears</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Gyms you train at — open one to manage its equipment.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setSheetOpen(true)}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-2xl bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground"
+        >
+          <Plus className="h-4 w-4" aria-hidden />
+          Add
+        </button>
+      </div>
+
+      <section className="space-y-2">
+        <h3 className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          Gyms · {gyms.length}
+        </h3>
+
+        {gyms.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-border px-4 py-10 text-center">
+            <Building2 className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden />
+            <p className="mt-3 font-display text-lg font-semibold">No gyms yet</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Start with home, a commercial gym, or a hotel setup.
+            </p>
+            <button
+              type="button"
+              onClick={() => setSheetOpen(true)}
+              className="mt-5 inline-flex items-center gap-2 rounded-2xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground"
+            >
+              <Plus className="h-4 w-4" aria-hidden />
+              Add a gym
+            </button>
+          </div>
+        ) : (
+          <ul className="space-y-2">
+            {gyms.map((gym) => (
+              <li key={gym.id} className="flex items-stretch gap-2">
+                <button
+                  type="button"
+                  onClick={() => onOpen(gym.id)}
+                  className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl border border-border bg-card px-3 py-3 text-left transition-colors hover:bg-muted/40"
+                >
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    {gym.is_home ? (
+                      <Home className="h-5 w-5" aria-hidden />
+                    ) : (
+                      <Building2 className="h-5 w-5" aria-hidden />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold">{gym.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {gym.equipment.length === 0
+                        ? "No equipment yet"
+                        : `${gym.equipment.length} piece${gym.equipment.length === 1 ? "" : "s"}`}
+                      {gym.is_home ? " · Home" : ""}
+                    </p>
+                  </div>
+                  <ChevronRight
+                    className="h-4 w-4 shrink-0 text-muted-foreground"
+                    aria-hidden
+                  />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Delete ${gym.name}`}
+                  onClick={() => void removeGym(gym.id)}
+                  className="rounded-2xl border border-border px-3 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <AddGymSheet
+        open={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        onRefresh={onRefresh}
+      />
+    </div>
+  );
+}
+
+function AddGymSheet({
+  open,
+  onClose,
+  onRefresh,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onRefresh: () => Promise<void>;
+}) {
+  const [name, setName] = useState("");
+  const [isHome, setIsHome] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setName("");
+    setIsHome(false);
+  }, [open]);
+
+  async function createGym() {
+    if (!name.trim() || busy) return;
+    setBusy(true);
+    try {
+      await addGuestGym({ name: name.trim(), is_home: isHome });
+      await onRefresh();
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <SheetShell
+      open={open}
+      title="Add a gym"
+      subtitle="A place you train — home, club, hotel, etc."
+      onClose={onClose}
+    >
+      <label className="block text-sm">
+        Gym name
+        <input
+          autoFocus
+          className="mt-1.5 w-full rounded-2xl border border-border bg-background px-3 py-2.5 text-base text-foreground"
+          placeholder="e.g. FitLife Downtown"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") void createGym();
+          }}
+        />
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={isHome}
+          onChange={(e) => setIsHome(e.target.checked)}
+          className="size-4 rounded border-border"
+        />
+        This is a home setup
+      </label>
+      <button
+        type="button"
+        disabled={!name.trim() || busy}
+        onClick={() => void createGym()}
+        className="w-full rounded-2xl bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+      >
+        Save gym
+      </button>
+    </SheetShell>
+  );
+}
+
+function GymDetailView({
+  gym,
+  photoBlobs,
+  ollamaEnabled,
+  onBack,
+  onRefresh,
+}: {
+  gym: GuestGym;
+  photoBlobs: Record<string, string>;
+  ollamaEnabled: boolean;
+  onBack: () => void;
+  onRefresh: () => Promise<void>;
+}) {
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [editing, setEditing] = useState<GuestEquipment | null>(null);
+
+  function openAdd() {
+    setEditing(null);
+    setSheetOpen(true);
+  }
+
+  function openEdit(eq: GuestEquipment) {
+    setEditing(eq);
+    setSheetOpen(true);
+  }
+
+  function closeSheet() {
+    setSheetOpen(false);
+    setEditing(null);
+  }
+
+  return (
+    <div className="space-y-5 px-4 py-6">
+      <div className="flex items-start gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          className="mt-0.5 rounded-xl border border-border p-2 text-muted-foreground hover:bg-muted/40"
+          aria-label="Back to gyms"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden />
+        </button>
+        <div className="min-w-0 flex-1">
+          <h2 className="font-display text-2xl font-bold tracking-tight">{gym.name}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Equipment at this gym — snap, confirm, save.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={openAdd}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-2xl bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground"
+        >
+          <Camera className="h-4 w-4" aria-hidden />
+          Add
+        </button>
+      </div>
+
+      {!ollamaEnabled && (
+        <NotConfigured
+          title="Photo identification is unavailable right now"
+          description="You can still add equipment by name and tags."
+        />
+      )}
+
+      <section className="space-y-2">
+        <h3 className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          Inventory · {gym.equipment.length}
+        </h3>
+        {gym.equipment.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-border px-4 py-10 text-center">
+            <Wrench className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden />
+            <p className="mt-3 font-display text-lg font-semibold">Nothing logged yet</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Add gear so Buddy knows what’s available here.
+            </p>
+            <button
+              type="button"
+              onClick={openAdd}
+              className="mt-5 inline-flex items-center gap-2 rounded-2xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground"
+            >
+              <Camera className="h-4 w-4" aria-hidden />
+              Add equipment
+            </button>
+          </div>
+        ) : (
+          <ul className="space-y-2">
+            {gym.equipment.map((eq) => (
+              <li
+                key={eq.id}
+                className="flex gap-3 rounded-2xl border border-border bg-card px-3 py-2.5"
+              >
+                <button
+                  type="button"
+                  className="flex min-w-0 flex-1 gap-3 text-left"
+                  onClick={() => openEdit(eq)}
+                >
+                  {eq.photo_blob_id && photoBlobs[eq.photo_blob_id] ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={photoBlobs[eq.photo_blob_id]}
+                      alt={eq.name}
+                      className="h-14 w-14 shrink-0 rounded-xl object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                      <Wrench className="h-5 w-5" aria-hidden />
+                    </div>
+                  )}
+                  <div className="min-w-0 self-center">
+                    <p className="truncate text-sm font-semibold">{eq.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {eq.category}
+                      {eq.identified_by_ai ? " · AI" : ""}
+                    </p>
+                    {eq.equipment_tags.length > 0 && (
+                      <div className="mt-1.5 flex flex-wrap gap-1">
+                        {eq.equipment_tags.map((tag) => (
+                          <span
+                            key={tag}
+                            className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+                          >
+                            {formatEquipmentTag(tag)}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Remove ${eq.name}`}
+                  className="self-center rounded-xl p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  onClick={() =>
+                    void (async () => {
+                      await deleteGymEquipment(gym.id, eq.id);
+                      await onRefresh();
+                    })()
+                  }
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <EquipmentSheet
+        open={sheetOpen}
+        gymId={gym.id}
+        existing={editing}
+        ollamaEnabled={ollamaEnabled}
+        onClose={closeSheet}
+        onRefresh={onRefresh}
+      />
+    </div>
+  );
+}
+
+function EquipmentSheet({
+  open,
+  gymId,
+  existing,
+  ollamaEnabled,
+  onClose,
+  onRefresh,
+}: {
+  open: boolean;
+  gymId: string;
+  existing: GuestEquipment | null;
+  ollamaEnabled: boolean;
+  onClose: () => void;
+  onRefresh: () => Promise<void>;
+}) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [category, setCategory] = useState("general");
+  const [tags, setTags] = useState<string[]>([]);
+  const [identifiedByAi, setIdentifiedByAi] = useState(false);
+  const [identifying, setIdentifying] = useState(false);
+  const [identifyError, setIdentifyError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setFile(null);
+    setPreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+    setName(existing?.name ?? "");
+    setCategory(existing?.category ?? "general");
+    setTags(existing?.equipment_tags ?? []);
+    setIdentifiedByAi(existing?.identified_by_ai ?? false);
+    setIdentifying(false);
+    setIdentifyError(null);
+  }, [open, existing]);
+
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview);
+    };
+  }, [preview]);
+
+  async function onPickFile(next: File | null) {
+    setIdentifyError(null);
+    if (preview) URL.revokeObjectURL(preview);
+    if (!next) {
+      setFile(null);
+      setPreview(null);
+      return;
+    }
+
+    let prepared = next;
+    try {
+      prepared = await compressImageFile(next);
+    } catch {
+      setIdentifyError("Couldn’t read that photo — try another image.");
+      setFile(null);
+      setPreview(null);
+      return;
+    }
+
+    setFile(prepared);
+    setPreview(URL.createObjectURL(prepared));
+
+    if (!ollamaEnabled) return;
+    setIdentifying(true);
+    try {
+      const form = new FormData();
+      form.append("image", prepared);
+      const res = await fetch("/api/equipment/identify", {
+        method: "POST",
+        body: form,
+      });
+      if (!res.ok) {
+        setIdentifyError("Couldn’t identify this photo — edit fields manually.");
+        return;
+      }
+      const json = (await res.json()) as { suggestion?: IdentifySuggestion };
+      const suggestion = json.suggestion;
+      if (!suggestion) {
+        setIdentifyError("No clear match — correct the fields below.");
+        return;
+      }
+      setName(suggestion.name);
+      setCategory(suggestion.category || "general");
+      setTags(suggestion.equipment_tags ?? []);
+      setIdentifiedByAi(true);
+    } catch {
+      setIdentifyError("Couldn’t identify this photo — edit fields manually.");
+    } finally {
+      setIdentifying(false);
+    }
+  }
+
+  function toggleTag(tag: string) {
+    setTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
+    );
+  }
+
+  async function save() {
+    if (!name.trim() || busy) return;
+    setBusy(true);
+    try {
+      if (existing) {
+        await updateGymEquipment(gymId, existing.id, {
+          name: name.trim(),
+          category,
+          equipment_tags: tags,
+          identified_by_ai: identifiedByAi,
+          confirmed: true,
+        });
+      } else {
+        let photoDataUrl: string | null = null;
+        if (file) photoDataUrl = await readFileAsDataUrl(file);
+        await addGymEquipment(gymId, {
+          name: name.trim(),
+          category,
+          equipment_tags: tags,
+          identified_by_ai: identifiedByAi,
+          confirmed: true,
+          photoDataUrl,
+        });
+      }
+      await onRefresh();
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <SheetShell
+      open={open}
+      title={existing ? "Edit equipment" : "New equipment"}
+      subtitle="Confirm what vision sees, then save to this gym."
+      onClose={onClose}
+    >
+      {!existing && (
+        <>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="sr-only"
+            onChange={(e) => void onPickFile(e.target.files?.[0] ?? null)}
+          />
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            className={cn(
+              "relative flex w-full flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed px-4 py-8 text-center",
+              preview
+                ? "border-primary/40 bg-background"
+                : "border-primary/50 bg-primary/8 hover:bg-primary/12",
+            )}
+          >
+            {preview ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={preview}
+                  alt="Equipment preview"
+                  className="absolute inset-0 h-full w-full object-cover opacity-35"
+                />
+                <div className="relative z-10 space-y-1">
+                  <Camera className="mx-auto h-5 w-5 text-primary" aria-hidden />
+                  <p className="text-sm font-semibold">
+                    {identifying ? "Identifying…" : "Tap to change photo"}
+                  </p>
+                </div>
+              </>
+            ) : (
+              <>
+                <ImagePlus className="mb-2 h-7 w-7 text-primary" aria-hidden />
+                <p className="font-display text-lg font-bold">Add a photo</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Vision names it — you can correct before saving.
+                </p>
+              </>
+            )}
+          </button>
+        </>
+      )}
+
+      {identifying && (
+        <p className="inline-flex items-center gap-1.5 text-xs text-primary">
+          <Sparkles className="h-3.5 w-3.5" aria-hidden />
+          Reading the photo…
+        </p>
+      )}
+      {identifyError && (
+        <p className="text-xs text-amber-700 dark:text-amber-400">{identifyError}</p>
+      )}
+      {identifiedByAi && !identifying && !identifyError && (
+        <p className="inline-flex items-center gap-1.5 text-xs text-primary">
+          <Sparkles className="h-3.5 w-3.5" aria-hidden />
+          Here’s what it saw — correct anything that’s off
+        </p>
+      )}
+
+      <label className="block text-sm">
+        Name
+        <input
+          className="mt-1.5 w-full rounded-2xl border border-border bg-background px-3 py-2.5 text-base text-foreground"
+          placeholder={identifying ? "Identifying…" : "e.g. Adjustable dumbbells"}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </label>
+
+      <label className="block text-sm">
+        Category
+        <input
+          className="mt-1.5 w-full rounded-2xl border border-border bg-background px-3 py-2.5 text-base text-foreground"
+          placeholder="free_weights, machines…"
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+        />
+      </label>
+
+      <div>
+        <p className="text-sm">Tags</p>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {EQUIPMENT_TAG_OPTIONS.map((tag) => {
+            const on = tags.includes(tag);
+            return (
+              <button
+                key={tag}
+                type="button"
+                onClick={() => toggleTag(tag)}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors",
+                  on
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border bg-background text-muted-foreground",
+                )}
+              >
+                {on && <Check className="h-3 w-3" aria-hidden />}
+                {formatEquipmentTag(tag)}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <button
+        type="button"
+        disabled={!name.trim() || busy || identifying}
+        onClick={() => void save()}
+        className="w-full rounded-2xl bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+      >
+        {existing ? "Save changes" : "Save to gym"}
+      </button>
+    </SheetShell>
+  );
+}

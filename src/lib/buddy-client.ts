@@ -1,0 +1,345 @@
+"use client";
+
+import {
+  resolveNudgeWhen,
+  type BuddyAction,
+} from "@/lib/buddy-actions";
+import type { CheckInSnapshot } from "@/lib/check-in";
+import { streakStatusLabel } from "@/lib/check-in";
+import { dailyMotivation, type MotivationContext } from "@/lib/motivation";
+
+const MOTIVATION_KEY = "gym-planner-buddy-motivation";
+const NUDGES_KEY = "gym-planner-buddy-nudges";
+
+export type StoredMotivation = { title: string; body: string; setAt: string };
+export type StoredNudge = {
+  id: string;
+  fireAt: string;
+  title: string;
+  body: string;
+};
+
+export function readBuddyMotivation(): StoredMotivation | null {
+  try {
+    const raw = localStorage.getItem(MOTIVATION_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as StoredMotivation;
+  } catch {
+    return null;
+  }
+}
+
+export function writeBuddyMotivation(title: string, body: string) {
+  const payload: StoredMotivation = {
+    title,
+    body,
+    setAt: new Date().toISOString(),
+  };
+  localStorage.setItem(MOTIVATION_KEY, JSON.stringify(payload));
+  return payload;
+}
+
+export function readBuddyNudges(): StoredNudge[] {
+  try {
+    const raw = localStorage.getItem(NUDGES_KEY);
+    if (!raw) return [];
+    return JSON.parse(raw) as StoredNudge[];
+  } catch {
+    return [];
+  }
+}
+
+function writeBuddyNudges(nudges: StoredNudge[]) {
+  localStorage.setItem(NUDGES_KEY, JSON.stringify(nudges));
+}
+
+export function trainerOpener(input: {
+  motivation: MotivationContext;
+  displayName?: string;
+  nextSessionLabel?: string | null;
+  planName?: string | null;
+  coachingStyle?: string;
+  accountability?: string;
+  checkInStatus?: CheckInSnapshot;
+}): string {
+  const tip = dailyMotivation(input.motivation);
+  const name = input.displayName?.trim() || "athlete";
+  const styleNote =
+    input.coachingStyle === "tough"
+      ? "I'll keep it direct."
+      : input.coachingStyle === "supportive"
+        ? "I've got your back."
+        : "Clear plan, fair push.";
+
+  const bits = [`Hey ${name}. ${styleNote}`, tip.body];
+
+  if (input.checkInStatus && !input.checkInStatus.checkedToday) {
+    bits.push(
+      input.checkInStatus.streakActive
+        ? `Check-in still open — ${streakStatusLabel(input.checkInStatus)}.`
+        : `Check-in: ${streakStatusLabel(input.checkInStatus)}.`,
+    );
+  }
+
+  if (input.nextSessionLabel) {
+    bits.push(`Next up: ${input.nextSessionLabel}.`);
+  } else if (input.planName) {
+    bits.push(`Program: ${input.planName}.`);
+  }
+
+  bits.push("What do you need?");
+  return bits.join("\n\n");
+}
+
+export async function ensureNotificationPermission(): Promise<boolean> {
+  if (!("Notification" in window)) return false;
+  if (Notification.permission === "denied") return false;
+  if (Notification.permission !== "granted") {
+    const result = await Notification.requestPermission();
+    if (result !== "granted") return false;
+  }
+  await enableOnDeviceReminders();
+  return true;
+}
+
+/** Schedule session + meal + growth reminders in the service worker. */
+export async function enableOnDeviceReminders(): Promise<void> {
+  try {
+    const { ensureWeeklyDiet, loadGuestStore } = await import(
+      "@/lib/guest/repository"
+    );
+    await ensureWeeklyDiet(false);
+    const store = await loadGuestStore();
+    const { buildMealReminderSlots } = await import("@/lib/diet-reminders");
+    const { buildGrowthReminderSlots } = await import("@/lib/growth-reminders");
+    const { buildCheckInSnapshot } = await import("@/lib/check-in");
+    const { resolveTrainerName } = await import("@/lib/buddy-intro");
+
+    const reg = await getSw();
+    if (!reg) {
+      await navigator.serviceWorker.register("/sw.js");
+    }
+    const ready = await navigator.serviceWorker.ready;
+    const trainerName = resolveTrainerName(store.buddyProfile);
+    const preferredName =
+      store.buddyProfile?.preferred_name?.trim() || store.profile.display_name;
+    const snap = buildCheckInSnapshot(store.checkIn, store.profile.timezone);
+
+    ready.active?.postMessage({
+      type: "SCHEDULE_LOCAL",
+      sessions: store.sessions.filter((s) => s.status === "planned"),
+      timezone: store.profile.timezone,
+      travel_minutes: store.profile.travel_minutes,
+      trainer_name: trainerName,
+    });
+
+    ready.active?.postMessage({
+      type: "SCHEDULE_MEALS",
+      meals: buildMealReminderSlots({
+        dietPlan: store.dietPlan,
+        timezone: store.profile.timezone,
+        trainerName,
+        horizonDays: 3,
+      }),
+    });
+
+    ready.active?.postMessage({
+      type: "SCHEDULE_GROWTH",
+      nudges: buildGrowthReminderSlots({
+        timezone: store.profile.timezone,
+        trainerName,
+        preferredName,
+        checkedToday: snap.checkedToday,
+        streakActive: snap.streakActive,
+        streak: snap.streak,
+        consecutive: snap.consecutive,
+        horizonDays: 2,
+      }),
+    });
+
+    await syncBuddyNudgesToServiceWorker();
+  } catch {
+    /* SW optional in some browsers */
+  }
+}
+
+async function getSw(): Promise<ServiceWorkerRegistration | null> {
+  if (!("serviceWorker" in navigator)) return null;
+  try {
+    return await navigator.serviceWorker.ready;
+  } catch {
+    return null;
+  }
+}
+
+export async function applyBuddyActions(
+  actions: BuddyAction[],
+  opts?: {
+    nextSessionAt?: string | null;
+    travelMinutes?: number | null;
+    trainerName?: string | null;
+  },
+): Promise<{ notes: string[]; needsRefresh: boolean }> {
+  if (actions.length === 0) return { notes: [], needsRefresh: false };
+  const notes: string[] = [];
+  let needsRefresh = false;
+  const allowed = await ensureNotificationPermission();
+  const reg = await getSw();
+  const nudges = readBuddyNudges().filter((n) => new Date(n.fireAt) > new Date());
+
+  for (const action of actions) {
+    if (action.type === "set_diet_plan") {
+      const { saveGuestDietPlan } = await import("@/lib/guest/repository");
+      await saveGuestDietPlan({
+        title: action.title,
+        goalNote: action.goal_note,
+        days: action.days ?? [],
+        shoppingNotes: action.shopping_notes,
+      });
+      // weekKey assigned inside saveGuestDietPlan
+      notes.push("Saved your diet plan.");
+      needsRefresh = true;
+      continue;
+    }
+
+    if (action.type === "update_training") {
+      const { updateTrainingPurpose } = await import("@/lib/guest/repository");
+      await updateTrainingPurpose({
+        goal: action.goal,
+        days_per_week: action.days_per_week,
+        experience_level: action.experience_level,
+        training_location: action.training_location,
+        session_length_minutes: action.session_length_minutes,
+      });
+      notes.push("Updated training purpose — plan & schedule rebuilt.");
+      needsRefresh = true;
+      continue;
+    }
+
+    if (action.type === "set_motivation") {
+      writeBuddyMotivation(action.title, action.body);
+      notes.push("Updated your home motivation.");
+      continue;
+    }
+
+    if (action.type === "notify_now") {
+      if (!allowed) {
+        notes.push("Enable notifications to get live nudges.");
+        continue;
+      }
+      if (reg?.showNotification) {
+        await reg.showNotification(action.title, {
+          body: action.body,
+          tag: `buddy-now-${Date.now()}`,
+          data: { url: "/?tab=buddy" },
+        });
+      } else {
+        new Notification(action.title, { body: action.body });
+      }
+      notes.push("Sent a notification.");
+      continue;
+    }
+
+    if (action.type === "schedule_nudge") {
+      const when = resolveNudgeWhen(action.when);
+      if (!when || when.getTime() <= Date.now()) {
+        notes.push("Couldn't schedule that nudge time.");
+        continue;
+      }
+      if (!allowed) {
+        notes.push("Enable notifications so I can remind you later.");
+        continue;
+      }
+      const id = `buddy-${when.getTime()}-${Math.random().toString(36).slice(2, 7)}`;
+      nudges.push({
+        id,
+        fireAt: when.toISOString(),
+        title: action.title,
+        body: action.body,
+      });
+      notes.push(`Reminder set for ${when.toLocaleString()}.`);
+      continue;
+    }
+
+    if (action.type === "session_reminder") {
+      if (!opts?.nextSessionAt) {
+        notes.push("No upcoming session to attach a reminder to — schedule one first.");
+        continue;
+      }
+      if (!allowed) {
+        notes.push("Enable notifications for session reminders.");
+        continue;
+      }
+      const start = new Date(opts.nextSessionAt).getTime();
+      const fire = new Date(start - action.minutes_before * 60 * 1000);
+      if (fire.getTime() <= Date.now()) {
+        notes.push("That reminder time already passed.");
+        continue;
+      }
+      const id = `buddy-session-${start}-${action.minutes_before}`;
+      nudges.push({
+        id,
+        fireAt: fire.toISOString(),
+        title:
+          action.title ??
+          `${opts?.trainerName?.trim() || "Buddy"}: session in ${action.minutes_before} min`,
+        body:
+          action.body ??
+          `Time to get ready — ${opts?.trainerName?.trim() || "your trainer"} set this check-in.`,
+      });
+      notes.push(`Session reminder set (${action.minutes_before} min before).`);
+    }
+  }
+
+  writeBuddyNudges(nudges);
+  await syncBuddyNudgesToServiceWorker(nudges);
+  return { notes, needsRefresh };
+}
+
+export async function syncBuddyNudgesToServiceWorker(nudges?: StoredNudge[]) {
+  const list = nudges ?? readBuddyNudges();
+  const reg = await getSw();
+  reg?.active?.postMessage({
+    type: "SCHEDULE_BUDDY_NUDGES",
+    nudges: list,
+  });
+}
+
+export const TRAINER_QUICK_PROMPTS = [
+  {
+    id: "today",
+    label: "Train me today",
+    prompt:
+      "Coach today's session from my plan — short warmup, main work with sets/reps/rest. Keep it tight.",
+  },
+  {
+    id: "diet",
+    label: "Diet plan",
+    prompt:
+      "Build me a practical 3–5 day diet plan using foods common in my country (see CONTEXT.country). Match my training goal. Save it with set_diet_plan. Keep meals local and affordable.",
+  },
+  {
+    id: "purpose",
+    label: "Change goal",
+    prompt:
+      "I want to change my training purpose. Ask what I want (fat loss / muscle / strength / general), then update_training and briefly confirm the new plan focus.",
+  },
+  {
+    id: "schedule",
+    label: "Tweak schedule",
+    prompt:
+      "Suggest one realistic schedule tweak from my energy window. Keep it short.",
+  },
+  {
+    id: "push",
+    label: "Push me",
+    prompt:
+      "Short motivation for my goal and streak. Set a home line and nudge later if I still need to check in or train.",
+  },
+  {
+    id: "remind",
+    label: "Remind me",
+    prompt:
+      "Set a check-in nudge if needed and a session reminder 45 min before my next workout. Confirm times briefly.",
+  },
+] as const;

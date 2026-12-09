@@ -26,11 +26,10 @@ export function GymPlannerLogo({
 }: GymPlannerLogoProps) {
   const s = sizes[size];
   return (
-    <div className={cn("flex items-center gap-2.5", className)}>
+    <div className={cn("flex items-center gap-2.5", className)} aria-label="Gym Planner">
       <GymPlannerMark
         className={cn(s.mark, markClassName)}
         variant={variant}
-        title="Gym Planner"
       />
       {showWordmark ? (
         <span

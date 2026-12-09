@@ -1,11 +1,22 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatTime12h,
   idempotencyKey,
   localDateTimeToUtc,
   nextWeeklyOccurrenceUtc,
   reminderFireAt,
   REMINDER_OFFSETS,
 } from "./timezone";
+
+describe("formatTime12h", () => {
+  it("formats morning, noon, afternoon, evening", () => {
+    expect(formatTime12h("06:30")).toBe("6:30 AM");
+    expect(formatTime12h("12:00")).toBe("12:00 PM");
+    expect(formatTime12h("18:00")).toBe("6:00 PM");
+    expect(formatTime12h("20:00")).toBe("8:00 PM");
+    expect(formatTime12h("00:00")).toBe("12:00 AM");
+  });
+});
 
 describe("nextWeeklyOccurrenceUtc", () => {
   it("finds next Monday 06:00 WAT from Sunday", () => {

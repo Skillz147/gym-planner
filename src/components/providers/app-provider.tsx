@@ -8,7 +8,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import type { RuntimeFeatureFlags } from "@/lib/env";
+import type { RuntimeFeatureFlags } from "@/lib/env.public";
 import {
   completeGuestOnboarding,
   loadGuestStore,
@@ -62,6 +62,13 @@ export function AppProvider({
         if (supabase) {
           const { data } = await supabase.auth.getUser();
           if (mounted) setUser(data.user);
+          if (data.user) {
+            const { hydrateCheckInFromRemote } = await import(
+              "@/lib/guest/repository"
+            );
+            const hydrated = await hydrateCheckInFromRemote(data.user.id);
+            if (mounted) setGuestState(hydrated);
+          }
           supabase.auth.onAuthStateChange((_e, session) => {
             if (mounted) setUser(session?.user ?? null);
           });
@@ -73,6 +80,62 @@ export function AppProvider({
       mounted = false;
     };
   }, [flags.supabase, refreshGuest]);
+
+  // Realtime: keep check-ins/streak in sync from DB while signed in
+  useEffect(() => {
+    if (!flags.supabase || !user) return;
+    const supabase = createClient();
+    if (!supabase) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    async function pullOnly() {
+      const { hydrateCheckInFromRemote } = await import("@/lib/guest/repository");
+      const store = await hydrateCheckInFromRemote(user!.id, { pushLocal: false });
+      setGuestState(store);
+    }
+
+    function schedulePull() {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        void pullOnly();
+      }, 250);
+    }
+
+    const channel = supabase
+      .channel(`check-in:${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "daily_check_ins",
+          filter: `user_id=eq.${user.id}`,
+        },
+        schedulePull,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "check_in_progress",
+          filter: `user_id=eq.${user.id}`,
+        },
+        schedulePull,
+      )
+      .subscribe();
+
+    void (async () => {
+      const { hydrateCheckInFromRemote } = await import("@/lib/guest/repository");
+      const store = await hydrateCheckInFromRemote(user.id);
+      setGuestState(store);
+    })();
+
+    return () => {
+      if (timer) clearTimeout(timer);
+      void supabase.removeChannel(channel);
+    };
+  }, [flags.supabase, user]);
 
   const completeOnboarding = useCallback(
     async (profile: Parameters<typeof completeGuestOnboarding>[0]) => {
@@ -92,6 +155,10 @@ export function AppProvider({
             injuries_limitations: profile.injuries_limitations,
             training_location: profile.training_location,
             units: profile.units,
+            height_cm: store.profile.height_cm,
+            weight_kg: store.profile.weight_kg,
+            age_years: store.profile.age_years,
+            sex: store.profile.sex,
             onboarding_completed_at: store.profile.onboarding_completed_at,
           })
           .eq("id", user.id);

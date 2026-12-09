@@ -1,5 +1,5 @@
 import * as webpush from "web-push";
-import { getServerEnv } from "@/lib/env";
+import { getServerEnv } from "@/lib/env.server";
 
 export function configureWebPush() {
   const env = getServerEnv();

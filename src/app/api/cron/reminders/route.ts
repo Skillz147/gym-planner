@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getServerEnv } from "@/lib/env";
+import { getServerEnv } from "@/lib/env.server";
 import { dispatchDueReminders } from "@/lib/reminders-dispatch";
 
 export async function POST(request: Request) {

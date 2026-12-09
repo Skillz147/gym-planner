@@ -1,5 +1,3 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-
 # dependencies
 /node_modules
 /.pnp
@@ -10,33 +8,70 @@
 !.yarn/releases
 !.yarn/versions
 
-# testing
+# testing / coverage
 /coverage
+*.lcov
+.nyc_output
 
 # next.js
 /.next/
 /out/
-
-# production
 /build
-
-# misc
-.DS_Store
-*.pem
-
-# debug
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-.pnpm-debug.log*
-
-# env files (can opt-in for committing if needed)
-.env*
-!.env.example
-
-# vercel
-.vercel
+dist
 
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# env & secrets — never commit (keep .env.example only)
+.env
+.env.*
+!.env.example
+
+# certificates / keys
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+!.env.example
+
+# debug / logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+*.log
+
+# vercel / deploy local state
+.vercel
+.turbo
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json.example
+.cursor/*
+!.cursor/rules/
+!.cursor/rules/**
+
+# agent / local tooling caches
+.agent-tools/
+agent-tools/
+.claude/
+.codex/
+
+# test artifacts / playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
+# misc local drafts
+README.draft.md

@@ -1,0 +1,57 @@
+# Local / deploy junk — keep the Next.js build lean
+.git
+.github
+.husky
+.vscode
+.idea
+.cursor
+.claude
+.codex
+.vercel
+.turbo
+.DS_Store
+Thumbs.db
+
+# Dependencies & build output (Vercel installs / builds fresh)
+node_modules
+.next
+out
+build
+dist
+coverage
+*.tsbuildinfo
+next-env.d.ts
+
+# Secrets — set in Vercel project env, never upload
+.env
+.env.*
+!.env.example
+
+# Docs / contributor fluff not needed at runtime
+AGENTS.md
+ATTRIBUTION.md
+CONTRIBUTING.md
+LICENSE
+README.md
+README.draft.md
+
+# Dev-only tooling
+scripts
+vitest.config.ts
+eslint.config.mjs
+**/*.test.ts
+**/*.test.tsx
+**/*.spec.ts
+**/*.spec.tsx
+**/__tests__
+**/__mocks__
+test-results
+playwright-report
+blob-report
+playwright
+
+# Supabase is managed outside Vercel (CLI / dashboard) — not required to build the app
+supabase
+
+# Local model packaging only — buddy-system-prompt.txt MUST stay (loaded at runtime)
+ollama/Modelfile

@@ -9,10 +9,13 @@ export async function migrateGuestToSupabase(
   store: GuestStore,
 ): Promise<void> {
   const p = store.profile;
+  const displayName =
+    store.buddyProfile?.preferred_name?.trim() || p.display_name;
+
   await supabase
     .from("profiles")
     .update({
-      display_name: p.display_name,
+      display_name: displayName,
       timezone: p.timezone,
       experience_level: p.experience_level,
       goal: p.goal,
@@ -23,7 +26,13 @@ export async function migrateGuestToSupabase(
       training_location: p.training_location,
       units: p.units,
       travel_minutes: p.travel_minutes,
+      country_code: p.country_code,
+      height_cm: p.height_cm,
+      weight_kg: p.weight_kg,
+      age_years: p.age_years,
+      sex: p.sex,
       onboarding_completed_at: p.onboarding_completed_at,
+      buddy_profile: store.buddyProfile ?? null,
     })
     .eq("id", userId);
 
@@ -31,18 +40,33 @@ export async function migrateGuestToSupabase(
     await instantiatePlanFromTemplate(supabase, userId, p);
   }
 
-  const { data: gym } = await supabase
-    .from("gyms")
-    .insert({
-      user_id: userId,
-      name: p.training_location === "home" ? "Home" : "My gym",
-      is_home: p.training_location === "home",
-    })
-    .select("id")
-    .single();
+  const gyms =
+    store.gyms?.length
+      ? store.gyms
+      : store.equipment?.length
+        ? [
+            {
+              id: "legacy",
+              name: p.training_location === "home" ? "Home" : "My gym",
+              is_home: p.training_location === "home",
+              equipment: store.equipment,
+            },
+          ]
+        : [];
 
-  if (gym) {
-    for (const eq of store.equipment) {
+  for (const gym of gyms) {
+    const { data: remoteGym } = await supabase
+      .from("gyms")
+      .insert({
+        user_id: userId,
+        name: gym.name,
+        is_home: gym.is_home,
+      })
+      .select("id")
+      .single();
+    if (!remoteGym) continue;
+
+    for (const eq of gym.equipment) {
       let photo_path: string | null = null;
       if (eq.photo_blob_id && store.photoBlobs[eq.photo_blob_id]) {
         const dataUrl = store.photoBlobs[eq.photo_blob_id];
@@ -56,12 +80,12 @@ export async function migrateGuestToSupabase(
         photo_path = path;
       }
       await supabase.from("gym_equipment").insert({
-        gym_id: gym.id,
+        gym_id: remoteGym.id,
         name: eq.name,
         category: eq.category,
         equipment_tags: eq.equipment_tags,
         photo_path,
-        identified_by_ai: false,
+        identified_by_ai: eq.identified_by_ai ?? false,
         confirmed: eq.confirmed,
       });
     }
@@ -79,6 +103,30 @@ export async function migrateGuestToSupabase(
       recurrence: session.recurrence,
       notes: session.notes,
     });
+  }
+
+  if (store.checkIn) {
+    const { progressPayload } = await import("@/lib/check-in-sync");
+    const progress = progressPayload(store.checkIn, store.profile.timezone);
+    await supabase.from("check_in_progress").upsert(
+      {
+        user_id: userId,
+        ...progress,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "user_id" },
+    );
+    if (store.checkIn.entries.length) {
+      await supabase.from("daily_check_ins").upsert(
+        store.checkIn.entries.map((e) => ({
+          user_id: userId,
+          date_local: e.dateLocal,
+          checked_at: e.checkedAt,
+          note: e.note ?? null,
+        })),
+        { onConflict: "user_id,date_local" },
+      );
+    }
   }
 
   const { data: remoteExercises } = await supabase.from("exercises").select("id, slug");

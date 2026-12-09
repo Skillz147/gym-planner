@@ -1,4 +1,11 @@
-import type { Goal, ExperienceLevel, TrainingLocation, Units } from "@/types/database";
+import type { BuddyAthleteProfile } from "@/lib/buddy-intro";
+import type {
+  BiologicalSex,
+  Goal,
+  ExperienceLevel,
+  TrainingLocation,
+  Units,
+} from "@/types/database";
 
 export type GuestProfile = {
   display_name: string;
@@ -12,7 +19,40 @@ export type GuestProfile = {
   training_location: TrainingLocation | null;
   units: Units;
   travel_minutes: number;
+  /** ISO-ish country (NG, US, …) — local foods + diet coaching. */
+  country_code: string | null;
+  /** Body metrics — stored metric; Buddy uses for programming. */
+  height_cm: number | null;
+  weight_kg: number | null;
+  age_years: number | null;
+  sex: BiologicalSex | null;
   onboarding_completed_at: string | null;
+};
+
+export type GuestDietMeal = {
+  id: string;
+  name: string;
+  items: string[];
+  notes?: string;
+};
+
+export type GuestDietDay = {
+  id: string;
+  label: string;
+  meals: GuestDietMeal[];
+};
+
+/** Country-aware meal plan — auto-generated weekly. */
+export type GuestDietPlan = {
+  id: string;
+  title: string;
+  goalNote: string;
+  country_code: string | null;
+  /** ISO week key e.g. 2026-W11 — regenerated when week rolls. */
+  weekKey: string;
+  updated_at: string;
+  days: GuestDietDay[];
+  shoppingNotes: string[];
 };
 
 export type GuestPlanDayExercise = {
@@ -78,16 +118,89 @@ export type GuestEquipment = {
   category: string;
   equipment_tags: string[];
   photo_blob_id: string | null;
+  identified_by_ai: boolean;
   confirmed: boolean;
+};
+
+export type GuestGym = {
+  id: string;
+  name: string;
+  is_home: boolean;
+  notes?: string;
+  equipment: GuestEquipment[];
+};
+
+export type CheckInRewardId =
+  | "first_checkin"
+  | "streak_3"
+  | "streak_7"
+  | "streak_14"
+  | "streak_30"
+  | "streak_60"
+  | "streak_100"
+  | "week_perfect"
+  | "perfect_weeks_4"
+  | "workouts_12"
+  | "workouts_36"
+  | "iron_will"
+  | "comeback";
+
+export type GuestCheckIn = {
+  id: string;
+  dateLocal: string;
+  checkedAt: string;
+  note?: string;
+};
+
+export type GuestTrophy = {
+  id: CheckInRewardId;
+  earnedAt: string;
+  prestige: number;
+};
+
+export type GuestCheckInState = {
+  entries: GuestCheckIn[];
+  /** Target check-ins per rolling 7 days (1–7). */
+  weeklyGoal: number;
+  /** Personal streak target. */
+  streakGoal: number;
+  /** Prestige points — only from hard trophies. */
+  points: number;
+  /** Earned trophies (source of truth). */
+  trophies: GuestTrophy[];
+  /** @deprecated kept for migration / sync payload */
+  unlockedRewardIds: CheckInRewardId[];
+  /** @deprecated kept for migration / sync payload */
+  claimedRewardIds: CheckInRewardId[];
+};
+
+/** Snapshot of journey-driven plan/schedule adaptations. */
+export type GuestJourneySync = {
+  phase: string;
+  level: string;
+  setBonus: number;
+  repsBonus: number;
+  daysBonus: number;
+  fingerprint: string;
+  syncedAt: string;
 };
 
 export type GuestStore = {
   version: number;
   profile: GuestProfile;
+  buddyProfile: BuddyAthleteProfile;
+  checkIn: GuestCheckInState;
   exercises: import("@/data/seed-library").SeedExercise[];
   plan: GuestPlan | null;
   sessions: GuestScheduledSession[];
   workouts: GuestWorkoutSession[];
-  equipment: GuestEquipment[];
+  /** Places you train — each has its own equipment inventory. */
+  gyms: GuestGym[];
   photoBlobs: Record<string, string>;
+  /** Country-aware diet Buddy schedules/updates. */
+  dietPlan: GuestDietPlan | null;
+  /** Keeps schedule/log densification in sync with journey phase. */
+  journeySync?: GuestJourneySync;
+  /** @deprecated migrated into gyms[].equipment */
+  equipment?: GuestEquipment[];
 };

@@ -1,6 +1,6 @@
 /* Gym Planner service worker — offline shell + local scheduled notifications */
 
-const CACHE = "gym-planner-v2";
+const CACHE = "gym-planner-v5";
 const SHELL = [
   "/",
   "/manifest.webmanifest",
@@ -12,11 +12,22 @@ const SHELL = [
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((c) => c.addAll(SHELL))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)),
+      ),
+    ).then(() => self.clients.claim()),
+  );
 });
 
 self.addEventListener("fetch", (event) => {
@@ -33,45 +44,106 @@ self.addEventListener("fetch", (event) => {
 
 const scheduledTimers = new Map();
 
-function clearTimers() {
-  for (const id of scheduledTimers.values()) clearTimeout(id);
-  scheduledTimers.clear();
+function clearTimersByPrefix(prefix) {
+  for (const [id, timer] of scheduledTimers.entries()) {
+    if (String(id).startsWith(prefix)) {
+      clearTimeout(timer);
+      scheduledTimers.delete(id);
+    }
+  }
 }
 
-function scheduleAt(id, whenMs, title, body) {
+function scheduleAt(id, whenMs, title, body, url) {
   const delay = whenMs - Date.now();
   if (delay <= 0 || delay > 7 * 24 * 60 * 60 * 1000) return;
+  if (scheduledTimers.has(id)) {
+    clearTimeout(scheduledTimers.get(id));
+    scheduledTimers.delete(id);
+  }
   const t = setTimeout(async () => {
+    scheduledTimers.delete(id);
     if (self.registration.showNotification) {
       await self.registration.showNotification(title, {
         body,
         tag: id,
-        data: { url: "/" },
+        renotify: true,
+        data: { url: url || "/" },
       });
     }
   }, delay);
   scheduledTimers.set(id, t);
 }
 
+function scheduleList(items, idPrefix) {
+  if (!Array.isArray(items)) return;
+  for (const n of items) {
+    if (!n || !n.fireAt) continue;
+    const id = n.id || `${idPrefix}-${n.fireAt}`;
+    scheduleAt(
+      id,
+      new Date(n.fireAt).getTime(),
+      n.title || "Gym Planner",
+      n.body || "",
+      n.url || "/",
+    );
+  }
+}
+
 self.addEventListener("message", (event) => {
   const data = event.data;
   if (!data || typeof data !== "object") return;
+
   if (data.type === "SCHEDULE_LOCAL" && Array.isArray(data.sessions)) {
-    clearTimers();
+    clearTimersByPrefix("gym30-");
+    clearTimersByPrefix("leave-");
+    clearTimersByPrefix("missed-");
     const travel = data.travel_minutes ?? 20;
+    const coach = (data.trainer_name || "Buddy").trim() || "Buddy";
     for (const s of data.sessions) {
+      if (!s || !s.id || !s.scheduled_at) continue;
       const start = new Date(s.scheduled_at).getTime();
-      scheduleAt(`gym30-${s.id}`, start - 30 * 60 * 1000, "Gym in 30 minutes", "Start getting ready.");
+      scheduleAt(
+        `gym30-${s.id}`,
+        start - 30 * 60 * 1000,
+        `${coach}: gym in 30`,
+        "Start getting ready — your workout is coming up.",
+        "/?tab=schedule",
+      );
       scheduleAt(
         `leave-${s.id}`,
         start - travel * 60 * 1000,
-        "Time to leave",
-        `Head out now (${travel} min travel).`,
+        `${coach}: time to leave`,
+        `Head out now to arrive on time (${travel} min travel).`,
+        "/?tab=schedule",
+      );
+      scheduleAt(
+        `missed-${s.id}`,
+        start + 90 * 60 * 1000,
+        `${coach}: missed session?`,
+        "No worries — open Log for a short backup, or reschedule.",
+        "/?tab=log",
       );
     }
   }
+
+  if (data.type === "SCHEDULE_MEALS") {
+    clearTimersByPrefix("meal-");
+    scheduleList(data.meals, "meal");
+  }
+
+  if (data.type === "SCHEDULE_GROWTH") {
+    clearTimersByPrefix("growth-");
+    scheduleList(data.nudges, "growth");
+  }
+
+  if (data.type === "SCHEDULE_BUDDY_NUDGES" && Array.isArray(data.nudges)) {
+    clearTimersByPrefix("buddy-");
+    clearTimersByPrefix("buddy");
+    scheduleList(data.nudges, "buddy");
+  }
+
   if (data.type === "SYNC_REMINDERS") {
-    // no-op — client re-sends SCHEDULE_LOCAL
+    // no-op — client re-sends schedule payloads
   }
 });
 
@@ -85,13 +157,36 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
+      tag: payload.tag || "gym-push",
+      renotify: true,
       data: { url: payload.url ?? "/" },
     }),
   );
 });
 
+function safeNotificationUrl(raw) {
+  const fallback = "/";
+  if (typeof raw !== "string") return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return fallback;
+  if (trimmed.includes("://") || trimmed.includes("\\")) return fallback;
+  return trimmed;
+}
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = event.notification.data?.url ?? "/";
-  event.waitUntil(self.clients.openWindow(url));
+  const url = safeNotificationUrl(event.notification.data?.url);
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((clients) => {
+        for (const client of clients) {
+          if ("focus" in client) {
+            client.navigate(url);
+            return client.focus();
+          }
+        }
+        return self.clients.openWindow(url);
+      }),
+  );
 });

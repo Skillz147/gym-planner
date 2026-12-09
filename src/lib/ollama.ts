@@ -2,7 +2,8 @@ import {
   getOllamaBaseUrl,
   getServerEnv,
   isOllamaConfigured,
-} from "@/lib/env";
+  isSelfHostedOllama,
+} from "@/lib/env.server";
 import { readFileSync } from "fs";
 import path from "path";
 
@@ -22,25 +23,73 @@ function ollamaHeaders(): Record<string, string> {
   return headers;
 }
 
+function cloudUnavailable(detail: string): Response {
+  console.error("[ollama]", detail);
+  return new Response(
+    "Your trainer can't reach Ollama Cloud right now. Check OLLAMA_API_KEY and try again.",
+    { status: 503 },
+  );
+}
+
+function sleep(ms: number) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+async function fetchOllama(
+  pathSuffix: string,
+  body: Record<string, unknown>,
+): Promise<Response> {
+  const base = getOllamaBaseUrl();
+  const url = `${base}${pathSuffix}`;
+  let lastError = "";
+
+  // Retry transient connect timeouts to ollama.com (Node/undici default connect is ~10s).
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: ollamaHeaders(),
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(90_000),
+      });
+      return res;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      const cause =
+        err instanceof Error && err.cause instanceof Error
+          ? `${(err.cause as Error & { code?: string }).code ?? err.cause.name}: ${err.cause.message}`
+          : "";
+      lastError = `${message}${cause ? ` [${cause}]` : ""}`;
+      console.warn(`[ollama] attempt ${attempt}/3 failed: ${lastError}`);
+      if (attempt < 3) await sleep(700 * attempt);
+    }
+  }
+
+  return cloudUnavailable(`Ollama Cloud request failed (${url}): ${lastError}`);
+}
+
 export async function ollamaChatStream(
   messages: { role: string; content: string }[],
   options?: { model?: string },
 ): Promise<Response> {
   if (!isOllamaConfigured()) {
-    return new Response("Ollama AI is not configured. Add OLLAMA_API_KEY for Ollama Cloud.", {
-      status: 503,
-    });
+    return new Response(
+      "Trainer AI is not configured. Set OLLAMA_API_KEY at https://ollama.com/settings/keys and restart the app.",
+      { status: 503 },
+    );
   }
-  const env = getServerEnv();
-  const model = options?.model ?? env.OLLAMA_MODEL ?? "gpt-oss:20b";
-  const base = getOllamaBaseUrl();
 
-  const res = await fetch(`${base}/api/chat`, {
-    method: "POST",
-    headers: ollamaHeaders(),
-    body: JSON.stringify({ model, messages, stream: true }),
-  });
-  return res;
+  const env = getServerEnv();
+  const base = getOllamaBaseUrl();
+  if (!env.OLLAMA_API_KEY && !isSelfHostedOllama(base)) {
+    return new Response(
+      "Missing OLLAMA_API_KEY. Create one at https://ollama.com/settings/keys and restart npm run dev.",
+      { status: 503 },
+    );
+  }
+
+  const model = options?.model ?? env.OLLAMA_MODEL ?? "gpt-oss:20b";
+  return fetchOllama("/api/chat", { model, messages, stream: true });
 }
 
 export async function ollamaVisionIdentify(
@@ -48,20 +97,15 @@ export async function ollamaVisionIdentify(
   prompt: string,
 ): Promise<string> {
   if (!isOllamaConfigured()) {
-    throw new Error("Ollama vision is not configured. Add OLLAMA_API_KEY for Ollama Cloud.");
+    throw new Error("Ollama vision is not configured. Set OLLAMA_API_KEY for Ollama Cloud.");
   }
   const env = getServerEnv();
   const model = env.OLLAMA_VISION_MODEL ?? "llava";
-  const base = getOllamaBaseUrl();
 
-  const res = await fetch(`${base}/api/chat`, {
-    method: "POST",
-    headers: ollamaHeaders(),
-    body: JSON.stringify({
-      model,
-      messages: [{ role: "user", content: prompt, images: [imageBase64] }],
-      stream: false,
-    }),
+  const res = await fetchOllama("/api/chat", {
+    model,
+    messages: [{ role: "user", content: prompt, images: [imageBase64] }],
+    stream: false,
   });
   if (!res.ok) throw new Error(await res.text());
   const json = (await res.json()) as { message?: { content?: string } };

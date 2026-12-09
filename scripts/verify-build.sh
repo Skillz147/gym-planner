@@ -23,7 +23,7 @@ rm -rf .next
 verify_build "empty env"
 verify_build "stub env" \
   NEXT_PUBLIC_SUPABASE_URL=https://example.supabase.co \
-  NEXT_PUBLIC_SUPABASE_ANON_KEY=stub-anon \
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=stub-publishable \
   NEXT_PUBLIC_APP_URL=http://localhost:3000 \
   OLLAMA_BASE_URL=https://ollama.com \
   OLLAMA_API_KEY=stub-key

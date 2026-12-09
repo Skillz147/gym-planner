@@ -1,67 +1,233 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import {
-  Bot,
   Calendar,
+  Check,
+  ChevronRight,
   ClipboardList,
   Home,
-  Settings,
   Wrench,
 } from "lucide-react";
+import {
+  enableOnDeviceReminders,
+} from "@/lib/buddy-client";
 import { OnboardingWizard } from "./onboarding-wizard";
+import { BuddyIntro } from "./buddy-intro";
+import { NotificationPrompt } from "./notification-prompt";
+import { SyncAccountPrompt } from "./sync-account-prompt";
 import { AppLoading } from "./brand/app-loading";
+import { AppHeader } from "./app-header";
 import { GymPlannerLogo } from "./brand/gym-planner-logo";
 import { useApp } from "./providers/app-provider";
+import { BuddyChatProvider } from "./providers/buddy-chat-provider";
+import { BuddyWidget, requestOpenTrainerChat } from "./buddy-chat";
 import { NotConfigured } from "./ui/not-configured";
 import { cn } from "@/lib/utils";
 import { formatInTimezone } from "@/lib/timezone";
+import { resolveActiveLogTarget } from "@/lib/session-workout";
 import {
-  addGuestEquipment,
   addGuestWorkout,
-  upsertGuestSession,
+  advanceExperienceLevel,
+  ensureBuddySchedule,
+  saveBuddyProfile,
 } from "@/lib/guest/repository";
-import type { GuestWorkoutSession } from "@/lib/guest/types";
+import { GearsView } from "./gears-view";
+import { ScheduleView } from "./schedule-view";
+import type { GuestWorkoutSet } from "@/lib/guest/types";
 import { progressionSuggestion } from "@/lib/plan-generator";
+import { suggestedWorkingLoad } from "@/lib/training-journey";
+import { MotivationBanner } from "./motivation-banner";
+import { DailyCheckIn } from "./daily-check-in";
+import { RewardsSheet } from "./rewards-sheet";
+import { TrophyEarnSheet } from "./trophy-earn-sheet";
+import { ProfileEditSheet } from "./profile-edit-sheet";
+import { ProfileSummaryCard } from "./profile-summary-card";
+import { DietSheet } from "./diet-sheet";
+import { PwaRegister } from "./pwa-register";
+import { buildCheckInSnapshot } from "@/lib/check-in";
+import type { CheckInRewardId, GuestTrophy } from "@/lib/guest/types";
+import {
+  migrateGuestIfNeeded,
+  signInWithEmailPassword,
+  signInWithGoogle,
+  signOut,
+  signUpWithEmailPassword,
+} from "@/lib/auth-client";
 
-type Tab = "home" | "schedule" | "log" | "equipment" | "buddy" | "settings";
+type Tab = "home" | "schedule" | "log" | "equipment" | "settings";
+
+const TAB_STORAGE_KEY = "gym-planner-active-tab";
+const TABS: Tab[] = ["home", "schedule", "log", "equipment", "settings"];
+
+function readStoredTab(): Tab {
+  try {
+    const raw = localStorage.getItem(TAB_STORAGE_KEY);
+    if (raw && (TABS as string[]).includes(raw)) return raw as Tab;
+  } catch {
+    /* private mode */
+  }
+  return "home";
+}
 
 export function AppViews() {
-  const { guest, loading, flags, refreshGuest, setGuest } = useApp();
-  const [tab, setTab] = useState<Tab>("home");
+  const { guest, loading, flags, refreshGuest, setGuest, user } = useApp();
+  const [tab, setTabState] = useState<Tab>(() =>
+    typeof window === "undefined" ? "home" : readStoredTab(),
+  );
+  const [rewardsOpen, setRewardsOpen] = useState(false);
+  const [dietOpen, setDietOpen] = useState(false);
+  const [celebrateId, setCelebrateId] = useState<CheckInRewardId | null>(null);
+
+  function setTab(next: Tab) {
+    setTabState(next);
+    try {
+      localStorage.setItem(TAB_STORAGE_KEY, next);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function queueTrophyCelebration(trophies: GuestTrophy[]) {
+    if (!trophies.length) return;
+    setCelebrateId(trophies[0]!.id);
+  }
+
+  useEffect(() => {
+    if (!guest || !user || !flags.supabase) return;
+    void migrateGuestIfNeeded(guest).then((did) => {
+      if (did) void refreshGuest();
+    });
+  }, [guest, user, flags.supabase, refreshGuest]);
+
+  // Buddy auto-books the calendar (no chat) once plan + intro exist
+  useEffect(() => {
+    if (!guest?.plan || !guest.buddyProfile?.intro_completed_at) return;
+    let cancelled = false;
+    void ensureBuddySchedule().then((store) => {
+      if (cancelled) return;
+      const nextUpcoming = store.sessions.filter(
+        (s) => s.status === "planned" && new Date(s.scheduled_at) > new Date(),
+      ).length;
+      const prevUpcoming = guest.sessions.filter(
+        (s) => s.status === "planned" && new Date(s.scheduled_at) > new Date(),
+      ).length;
+      if (nextUpcoming !== prevUpcoming || store.sessions.length !== guest.sessions.length) {
+        void refreshGuest();
+      }
+      if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+        void enableOnDeviceReminders();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+    // Only (re)ensure when plan or intro completes — not on every session tick
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guest?.plan?.id, guest?.buddyProfile?.intro_completed_at, refreshGuest]);
 
   if (loading || !guest) {
     return <AppLoading />;
   }
 
   if (!guest.profile.onboarding_completed_at) {
-    return <OnboardingWizard onDone={() => void refreshGuest()} />;
+    return (
+      <OnboardingWizard onDone={() => void refreshGuest()} />
+    );
   }
 
+  if (!guest.buddyProfile?.intro_completed_at) {
+    return (
+      <BuddyIntro
+        initialName={guest.profile.display_name}
+        onComplete={async (profile) => {
+          await saveBuddyProfile(profile);
+          requestOpenTrainerChat();
+          await refreshGuest();
+          setTab("home");
+        }}
+      />
+    );
+  }
+
+  const rewardSnap = buildCheckInSnapshot(guest.checkIn, guest.profile.timezone);
+
   return (
-  <div className="flex flex-1 flex-col pb-20">
+  <BuddyChatProvider>
+  <div className="flex h-dvh flex-1 flex-col overflow-hidden">
+    <AppHeader
+      onSignIn={() => setTab("settings")}
+      onOpenSettings={() => setTab("settings")}
+      onOpenRewards={() => setRewardsOpen(true)}
+      onOpenDiet={() => setDietOpen(true)}
+      prestige={rewardSnap.points}
+      trophyCount={rewardSnap.trophyCount}
+      hasDietPlan={Boolean(guest.dietPlan)}
+    />
+  <div className="flex min-h-0 flex-1 flex-col pb-20">
     <div className="flex-1 overflow-y-auto">
-      {tab === "home" && <HomeView guest={guest} />}
-      {tab === "schedule" && (
-        <ScheduleView guest={guest} onRefresh={refreshGuest} />
+      {tab === "home" && (
+        <HomeView
+          guest={guest}
+          onRefresh={refreshGuest}
+          onTrophiesEarned={queueTrophyCelebration}
+        />
       )}
-      {tab === "log" && <LogView guest={guest} onRefresh={refreshGuest} />}
+      {tab === "schedule" && <ScheduleView guest={guest} />}
+      {tab === "log" && (
+        <LogView
+          guest={guest}
+          onRefresh={refreshGuest}
+          onTrophiesEarned={queueTrophyCelebration}
+        />
+      )}
       {tab === "equipment" && (
-        <EquipmentView guest={guest} flags={flags} onRefresh={refreshGuest} />
+        <GearsView
+          guest={guest}
+          ollamaEnabled={flags.ollama}
+          onRefresh={refreshGuest}
+        />
       )}
-      {tab === "buddy" && <BuddyView />}
       {tab === "settings" && <SettingsView flags={flags} guest={guest} setGuest={setGuest} />}
     </div>
-    <nav className="fixed bottom-0 left-0 right-0 border-t border-border bg-background/95 backdrop-blur">
+    <NotificationPrompt />
+    <SyncAccountPrompt onOpenSettings={() => setTab("settings")} />
+    <RewardsSheet
+      open={rewardsOpen}
+      onClose={() => setRewardsOpen(false)}
+      checkIn={guest.checkIn}
+      timezone={guest.profile.timezone}
+      onRefresh={refreshGuest}
+      onOpenTrophy={(id) => {
+        setRewardsOpen(false);
+        setCelebrateId(id);
+      }}
+    />
+    <DietSheet
+      open={dietOpen}
+      onClose={() => setDietOpen(false)}
+      profile={guest.profile}
+      dietPlan={guest.dietPlan}
+      onRefresh={refreshGuest}
+    />
+    {celebrateId && (
+      <TrophyEarnSheet
+        trophyId={celebrateId}
+        athleteName={
+          guest.buddyProfile?.preferred_name || guest.profile.display_name
+        }
+        onClose={() => setCelebrateId(null)}
+      />
+    )}
+    <BuddyWidget />
+    <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-border/80 bg-background/92 backdrop-blur-md">
       <div className="mx-auto flex max-w-lg">
         {(
           [
             ["home", "Home", Home],
             ["schedule", "Schedule", Calendar],
             ["log", "Log", ClipboardList],
-            ["equipment", "Gear", Wrench],
-            ["buddy", "Buddy", Bot],
-            ["settings", "Settings", Settings],
+            ["equipment", "Gears", Wrench],
           ] as const
         ).map(([id, label, Icon]) => (
           <button
@@ -80,115 +246,91 @@ export function AppViews() {
       </div>
     </nav>
   </div>
+  </div>
+  </BuddyChatProvider>
   );
 }
 
-function HomeView({ guest }: { guest: NonNullable<ReturnType<typeof useApp>["guest"]> }) {
+function HomeView({
+  guest,
+  onRefresh,
+  onTrophiesEarned,
+}: {
+  guest: NonNullable<ReturnType<typeof useApp>["guest"]>;
+  onRefresh: () => Promise<void>;
+  onTrophiesEarned?: (trophies: GuestTrophy[]) => void;
+}) {
   const plan = guest.plan;
   const next = guest.sessions.find(
     (s) => s.status === "planned" && new Date(s.scheduled_at) > new Date(),
   );
+  const sessionsCompleted = guest.sessions.filter((s) => s.status === "completed").length;
+
   return (
-    <div className="px-4 py-6 space-y-6">
+    <div className="space-y-6 px-4 py-6">
       <div>
         <p className="text-sm text-muted-foreground">Welcome back</p>
-        <h2 className="text-2xl font-bold">{guest.profile.display_name}</h2>
+        <h2 className="font-display text-3xl font-bold tracking-tight">
+          {guest.profile.display_name}
+        </h2>
       </div>
+
+      <DailyCheckIn
+        checkIn={guest.checkIn}
+        timezone={guest.profile.timezone}
+        onRefresh={onRefresh}
+        onTrophiesEarned={onTrophiesEarned}
+      />
+
+      <MotivationBanner
+        context={{
+          goal: guest.profile.goal,
+          experience_level: guest.profile.experience_level,
+          days_per_week: guest.profile.days_per_week,
+          workoutsLogged: guest.workouts.length,
+          sessionsCompleted,
+          ...(() => {
+            const s = buildCheckInSnapshot(guest.checkIn, guest.profile.timezone);
+            return {
+              checkedToday: s.checkedToday,
+              streakActive: s.streakActive,
+              streak: s.streak,
+              consecutive: s.consecutive,
+              daysToKickstart: s.daysToKickstart,
+            };
+          })(),
+        }}
+      />
+
+      <section className="rounded-3xl border border-border bg-gradient-to-br from-primary/12 via-card to-card p-5">
+        <h3 className="font-display text-lg font-semibold">Next session</h3>
+        {next ? (
+          <p className="mt-2 text-sm font-medium">
+            {formatInTimezone(next.scheduled_at, guest.profile.timezone)}
+          </p>
+        ) : (
+          <p className="mt-2 text-sm text-muted-foreground">
+            Buddy is booking your week — open Schedule in a moment.
+          </p>
+        )}
+      </section>
+
       {plan && (
-        <section className="rounded-2xl border border-border bg-card p-4">
-          <h3 className="font-semibold">{plan.name}</h3>
-          <ul className="mt-3 space-y-2 text-sm">
+        <section className="rounded-3xl border border-border bg-card p-5">
+          <h3 className="font-display text-lg font-semibold">{plan.name}</h3>
+          <ul className="mt-4 space-y-3 text-sm">
             {plan.days.map((d) => (
-              <li key={d.id} className="flex justify-between">
-                <span>{d.label}</span>
-                <span className="text-muted-foreground">{d.focus}</span>
+              <li
+                key={d.id}
+                className="flex items-start justify-between gap-3 border-b border-border/60 pb-3 last:border-0 last:pb-0"
+              >
+                <span className="font-medium">{d.label}</span>
+                <span className="text-right text-muted-foreground">{d.focus}</span>
               </li>
             ))}
           </ul>
         </section>
       )}
-      <section className="rounded-2xl border border-border bg-gradient-to-br from-primary/15 to-transparent p-4">
-        <h3 className="font-semibold">Next session</h3>
-        {next ? (
-          <p className="mt-2 text-sm">
-            {formatInTimezone(next.scheduled_at, guest.profile.timezone)}
-          </p>
-        ) : (
-          <p className="mt-2 text-sm text-muted-foreground">
-            No upcoming sessions — add one in Schedule.
-          </p>
-        )}
-      </section>
-    </div>
-  );
-}
-
-function ScheduleView({
-  guest,
-  onRefresh,
-}: {
-  guest: NonNullable<ReturnType<typeof useApp>["guest"]>;
-  onRefresh: () => Promise<void>;
-}) {
-  const [date, setDate] = useState("");
-  const [time, setTime] = useState("06:30");
-
-  async function addSession() {
-    if (!date) return;
-    const { localDateTimeToUtc } = await import("@/lib/timezone");
-    const scheduled_at = localDateTimeToUtc(date, time, guest.profile.timezone).toISOString();
-    const day = guest.plan?.days[0];
-    await upsertGuestSession({
-      user_plan_day_id: day?.id ?? null,
-      scheduled_at,
-      duration_minutes: guest.profile.session_length_minutes ?? 45,
-      status: "planned",
-      is_rest_day: false,
-      is_one_off: true,
-      recurrence: null,
-    });
-    await syncLocalReminders();
-    await onRefresh();
-  }
-
-  return (
-    <div className="px-4 py-6 space-y-4">
-      <h2 className="text-xl font-bold">Schedule</h2>
-      <button
-        type="button"
-        className="text-xs text-primary underline"
-        onClick={() => void registerLocalNotifications()}
-      >
-        Enable on-device reminders
-      </button>
-      <div className="grid gap-3 rounded-2xl border border-border p-4">
-        <input
-          type="date"
-          className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-        />
-        <input
-          type="time"
-          className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
-          value={time}
-          onChange={(e) => setTime(e.target.value)}
-        />
-        <button
-          type="button"
-          onClick={() => void addSession()}
-          className="rounded-xl bg-primary py-2 text-sm font-medium text-primary-foreground"
-        >
-          Add session
-        </button>
-      </div>
-      <ul className="space-y-2">
-        {guest.sessions.map((s) => (
-          <li key={s.id} className="rounded-xl border border-border px-3 py-2 text-sm">
-            {formatInTimezone(s.scheduled_at, guest.profile.timezone)} — {s.status}
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
@@ -196,309 +338,276 @@ function ScheduleView({
 function LogView({
   guest,
   onRefresh,
+  onTrophiesEarned,
 }: {
   guest: NonNullable<ReturnType<typeof useApp>["guest"]>;
   onRefresh: () => Promise<void>;
+  onTrophiesEarned?: (trophies: GuestTrophy[]) => void;
 }) {
-  const day = guest.plan?.days[0];
-  const ex = day?.exercises[0];
-  const exercise = guest.exercises.find((e) => e.id === ex?.exercise_id);
-  const [weight, setWeight] = useState(20);
-  const [reps, setReps] = useState(10);
+  const target = useMemo(() => resolveActiveLogTarget(guest), [guest]);
+  const [pending, startTransition] = useTransition();
+  const [startedAt] = useState(() => new Date().toISOString());
+  const [loggedSets, setLoggedSets] = useState<GuestWorkoutSet[]>([]);
+  const [inputs, setInputs] = useState<Record<string, { weight: number; reps: number }>>({});
 
-  const suggestion = useMemo(
-    () =>
-      ex
-        ? progressionSuggestion({
-            lastWeightKg: weight,
-            lastReps: reps,
-            repsMax: ex.reps_max,
-            repsMin: ex.reps_min,
-          })
-        : null,
-    [ex, weight, reps],
-  );
+  const exercises = useMemo(() => {
+    if (!target) return [];
+    return target.exercises.map((ex) => ({
+      row: ex,
+      meta: guest.exercises.find((e) => e.id === ex.exercise_id),
+    }));
+  }, [target, guest.exercises]);
 
-  async function saveSet() {
-    if (!ex || !day) return;
-    const workout: GuestWorkoutSession = {
-      id: crypto.randomUUID(),
-      user_plan_day_id: day.id,
-      scheduled_session_id: null,
-      started_at: new Date().toISOString(),
-      completed_at: new Date().toISOString(),
-      sets: [
-        {
-          id: crypto.randomUUID(),
-          exercise_id: ex.exercise_id,
-          set_number: 1,
-          reps,
-          weight_kg: weight,
-        },
-      ],
-    };
-    await addGuestWorkout(workout);
-    await onRefresh();
+  useEffect(() => {
+    if (!target) return;
+    setLoggedSets([]);
+    const next: Record<string, { weight: number; reps: number }> = {};
+    const beginner = guest.profile.experience_level === "beginner";
+    const fallback = beginner
+      ? guest.profile.units === "imperial"
+        ? 15
+        : 8
+      : guest.profile.units === "imperial"
+        ? 45
+        : 20;
+    for (const { row } of exercises) {
+      const suggested = suggestedWorkingLoad({
+        workouts: guest.workouts,
+        exerciseId: row.exercise_id,
+        repsMin: row.reps_min,
+        repsMax: row.reps_max,
+        fallbackWeight: fallback,
+      });
+      next[row.exercise_id] = {
+        weight: suggested.weightKg,
+        reps: suggested.reps,
+      };
+    }
+    setInputs(next);
+    // Reset when the active plan day / session changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target?.planDay.id, target?.session.id]);
+
+  function setsFor(exerciseId: string) {
+    return loggedSets.filter((s) => s.exercise_id === exerciseId);
   }
 
+  function logSet(exerciseId: string, targetSets: number, repsMin: number, repsMax: number) {
+    const vals = inputs[exerciseId] ?? { weight: 20, reps: 10 };
+    const setNumber = setsFor(exerciseId).length + 1;
+    if (setNumber > targetSets + 2) return;
+    const entry: GuestWorkoutSet = {
+      id: crypto.randomUUID(),
+      exercise_id: exerciseId,
+      set_number: setNumber,
+      reps: vals.reps,
+      weight_kg: vals.weight,
+    };
+    setLoggedSets((prev) => [...prev, entry]);
+    const tip = progressionSuggestion({
+      lastWeightKg: vals.weight,
+      lastReps: vals.reps,
+      repsMin,
+      repsMax,
+    });
+    if (tip.weightKg !== vals.weight) {
+      setInputs((prev) => ({
+        ...prev,
+        [exerciseId]: { ...vals, weight: tip.weightKg },
+      }));
+    }
+  }
+
+  function finishSession() {
+    if (!target || loggedSets.length === 0) return;
+    startTransition(async () => {
+      const { newlyEarned } = await addGuestWorkout({
+        id: crypto.randomUUID(),
+        user_plan_day_id: target.planDay.id,
+        scheduled_session_id: target.session.id,
+        started_at: startedAt,
+        completed_at: new Date().toISOString(),
+        sets: loggedSets,
+      });
+      setLoggedSets([]);
+      await onRefresh();
+      if (newlyEarned.length) onTrophiesEarned?.(newlyEarned);
+    });
+  }
+
+  const unit = guest.profile.units === "imperial" ? "lb" : "kg";
+  const when = target
+    ? formatInTimezone(target.session.scheduled_at, guest.profile.timezone)
+    : null;
+
   return (
-    <div className="px-4 py-6 space-y-4">
-      <h2 className="text-xl font-bold">Workout log</h2>
-      {exercise && ex ? (
-        <>
-          <p className="text-sm font-medium">{exercise.name}</p>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="text-xs">
-              Weight (kg)
-              <input
-                type="number"
-                className="mt-1 w-full rounded-lg border border-border px-2 py-2"
-                value={weight}
-                onChange={(e) => setWeight(Number(e.target.value))}
-              />
-            </label>
-            <label className="text-xs">
-              Reps
-              <input
-                type="number"
-                className="mt-1 w-full rounded-lg border border-border px-2 py-2"
-                value={reps}
-                onChange={(e) => setReps(Number(e.target.value))}
-              />
-            </label>
+    <div className="space-y-5 px-4 py-6">
+      <div>
+        <h2 className="font-display text-2xl font-bold tracking-tight">Workout log</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Same workout as Schedule — log the session that&apos;s booked.
+        </p>
+      </div>
+
+      {!target ? (
+        <p className="rounded-2xl border border-dashed border-border px-3 py-4 text-sm text-muted-foreground">
+          No workout queued yet. Your schedule will fill this in.
+        </p>
+      ) : (
+        <section className="space-y-3">
+          <div className="rounded-3xl border border-border bg-card p-4">
+            <p className="text-xs text-muted-foreground">
+              {target.isToday ? "Today · " : "Next up · "}
+              {when}
+            </p>
+            <p className="mt-0.5 font-display text-xl font-bold tracking-tight">{target.title}</p>
+            {target.lifts.length > 0 && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {target.lifts.join(" · ")}
+              </p>
+            )}
+            {target.alreadyLogged && loggedSets.length === 0 && (
+              <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-primary">
+                <Check className="h-3.5 w-3.5" aria-hidden />
+                Already logged for this session
+              </p>
+            )}
           </div>
-          {suggestion && (
-            <p className="text-sm text-muted-foreground">{suggestion.note}</p>
-          )}
+
+          {exercises.map(({ row, meta }) => {
+            const done = setsFor(row.exercise_id);
+            const vals = inputs[row.exercise_id] ?? { weight: 20, reps: 10 };
+            const tip = progressionSuggestion({
+              lastWeightKg: vals.weight,
+              lastReps: vals.reps,
+              repsMin: row.reps_min,
+              repsMax: row.reps_max,
+            });
+            return (
+              <div
+                key={row.id}
+                className="space-y-3 rounded-3xl border border-border bg-card p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-semibold">{meta?.name ?? "Exercise"}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {row.target_sets} sets · {row.reps_min}–{row.reps_max} reps · {row.rest_seconds}s rest
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold tabular-nums text-muted-foreground">
+                    {done.length}/{row.target_sets}
+                  </span>
+                </div>
+
+                {done.length > 0 && (
+                  <ul className="flex flex-wrap gap-1.5">
+                    {done.map((s) => (
+                      <li
+                        key={s.id}
+                        className="rounded-lg bg-primary/12 px-2 py-1 text-[11px] font-medium text-primary"
+                      >
+                        Set {s.set_number}: {s.weight_kg}
+                        {unit} × {s.reps}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="text-[11px] text-muted-foreground">
+                    Weight ({unit})
+                    <input
+                      type="number"
+                      className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
+                      value={vals.weight}
+                      onChange={(e) =>
+                        setInputs((prev) => ({
+                          ...prev,
+                          [row.exercise_id]: {
+                            ...vals,
+                            weight: Number(e.target.value),
+                          },
+                        }))
+                      }
+                    />
+                  </label>
+                  <label className="text-[11px] text-muted-foreground">
+                    Reps
+                    <input
+                      type="number"
+                      className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
+                      value={vals.reps}
+                      onChange={(e) =>
+                        setInputs((prev) => ({
+                          ...prev,
+                          [row.exercise_id]: {
+                            ...vals,
+                            reps: Number(e.target.value),
+                          },
+                        }))
+                      }
+                    />
+                  </label>
+                </div>
+                <p className="text-[11px] text-muted-foreground">{tip.note}</p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    logSet(row.exercise_id, row.target_sets, row.reps_min, row.reps_max)
+                  }
+                  className="w-full rounded-2xl border border-border py-2.5 text-sm font-semibold"
+                >
+                  Log set {done.length + 1}
+                </button>
+              </div>
+            );
+          })}
+
           <button
             type="button"
-            onClick={() => void saveSet()}
-            className="w-full rounded-xl bg-primary py-2 text-sm font-medium text-primary-foreground"
+            disabled={pending || loggedSets.length === 0}
+            onClick={finishSession}
+            className="w-full rounded-2xl bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50"
           >
-            Log set
+            {pending ? "Saving…" : "Finish session"}
           </button>
-        </>
-      ) : (
-        <p className="text-sm text-muted-foreground">Complete onboarding to log workouts.</p>
+        </section>
       )}
-      <ul className="space-y-2 pt-4">
-        {guest.workouts.map((w) => (
-          <li key={w.id} className="text-xs text-muted-foreground">
-            {new Date(w.started_at).toLocaleString()} — {w.sets.length} set(s)
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
 
-function EquipmentView({
-  guest,
-  flags,
-  onRefresh,
-}: {
-  guest: NonNullable<ReturnType<typeof useApp>["guest"]>;
-  flags: ReturnType<typeof useApp>["flags"];
-  onRefresh: () => Promise<void>;
-}) {
-  const [name, setName] = useState("");
-  const [file, setFile] = useState<File | null>(null);
-
-  async function addManual() {
-    if (!name.trim()) return;
-    let photoDataUrl: string | null = null;
-    if (file) {
-      photoDataUrl = await readFileAsDataUrl(file);
-    }
-    await addGuestEquipment({
-      name: name.trim(),
-      category: "general",
-      equipment_tags: ["bodyweight"],
-      confirmed: true,
-      photoDataUrl,
-    });
-    setName("");
-    setFile(null);
-    await onRefresh();
-  }
-
-  async function identifyWithAi() {
-    if (!file || !flags.ollama) return;
-    const form = new FormData();
-    form.append("image", file);
-    const res = await fetch("/api/equipment/identify", { method: "POST", body: form });
-    if (res.ok) {
-      const json = (await res.json()) as { suggestion?: { name?: string; equipment_tags?: string[] } };
-      if (json.suggestion?.name) setName(json.suggestion.name);
-    }
-  }
-
-  return (
-    <div className="px-4 py-6 space-y-4">
-      <h2 className="text-xl font-bold">Equipment</h2>
-      {!flags.ollama && (
-        <NotConfigured
-          title="Photo identification is unavailable right now"
-          description="You can still add your equipment by name below."
-        />
-      )}
-      <input
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="text-sm"
-        onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-      />
-      {flags.ollama && file && (
-        <button
-          type="button"
-          className="text-sm text-primary underline"
-          onClick={() => void identifyWithAi()}
-        >
-          Identify with vision AI
-        </button>
-      )}
-      <input
-        className="w-full rounded-lg border border-border px-3 py-2 text-sm"
-        placeholder="Equipment name"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-      />
-      <button
-        type="button"
-        onClick={() => void addManual()}
-        className="w-full rounded-xl bg-primary py-2 text-sm font-medium text-primary-foreground"
-      >
-        Save to inventory
-      </button>
-      <ul className="space-y-2">
-        {guest.equipment.map((eq) => (
-          <li key={eq.id} className="rounded-xl border border-border px-3 py-2 text-sm">
-            {eq.name}
-            {eq.photo_blob_id && guest.photoBlobs[eq.photo_blob_id] && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={guest.photoBlobs[eq.photo_blob_id]}
-                alt={eq.name}
-                className="mt-2 h-24 rounded-lg object-cover"
-              />
-            )}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function BuddyView() {
-  const { guest, flags, user } = useApp();
-  const [input, setInput] = useState("");
-  const [messages, setMessages] = useState<{ role: string; content: string }[]>([]);
-  const [streaming, setStreaming] = useState(false);
-
-  async function send() {
-    if (!input.trim() || !flags.ollama) return;
-    const userMsg = { role: "user", content: input };
-    setMessages((m) => [...m, userMsg]);
-    setInput("");
-    setStreaming(true);
-    const guestContext =
-      !flags.supabase || !user
-        ? JSON.stringify(
-            {
-              profile: guest?.profile,
-              plan: guest?.plan,
-              equipment: guest?.equipment,
-            },
-            null,
-            2,
-          )
-        : undefined;
-    const res = await fetch("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: [...messages, userMsg], guestContext }),
-    });
-    if (!res.ok || !res.body) {
-      setMessages((m) => [
-        ...m,
-        { role: "assistant", content: "Your buddy is unavailable right now. Please try again later." },
-      ]);
-      setStreaming(false);
-      return;
-    }
-    const reader = res.body.getReader();
-    let acc = "";
-    setMessages((m) => [...m, { role: "assistant", content: "" }]);
-    const decoder = new TextDecoder();
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      const chunk = decoder.decode(value);
-      for (const line of chunk.split("\n")) {
-        if (!line.trim()) continue;
-        try {
-          const json = JSON.parse(line) as { message?: { content?: string } };
-          acc += json.message?.content ?? "";
-          setMessages((m) => {
-            const copy = [...m];
-            copy[copy.length - 1] = { role: "assistant", content: acc };
-            return copy;
-          });
-        } catch {
-          /* ndjson partial */
-        }
-      }
-    }
-    setStreaming(false);
-  }
-
-  return (
-    <div className="flex h-[calc(100vh-8rem)] flex-col px-4 py-6">
-      <h2 className="text-xl font-bold">AI gym buddy</h2>
-      {!flags.ollama && (
-        <NotConfigured
-          className="mt-3"
-          title="AI buddy is unavailable right now"
-          description="Your plan, schedule and workout logs still work as normal."
-        />
-      )}
-      <div className="mt-4 flex-1 space-y-3 overflow-y-auto rounded-2xl border border-border p-3">
-        {messages.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            Ask about form, progression, or scheduling — grounded in your profile when signed in.
+      <section className="space-y-2">
+        <h3 className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          History
+        </h3>
+        {guest.workouts.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-border px-3 py-4 text-sm text-muted-foreground">
+            No sessions logged yet.
           </p>
+        ) : (
+          <ul className="space-y-2">
+            {guest.workouts.map((w) => {
+              const names = w.sets
+                .map((s) => guest.exercises.find((e) => e.id === s.exercise_id)?.name)
+                .filter(Boolean);
+              const unique = [...new Set(names)];
+              return (
+                <li
+                  key={w.id}
+                  className="rounded-2xl border border-border bg-card px-3 py-2.5 text-sm"
+                >
+                  <p className="font-medium">
+                    {formatInTimezone(w.started_at, guest.profile.timezone, "EEE, MMM d · h:mm a")}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {w.sets.length} set{w.sets.length === 1 ? "" : "s"}
+                    {unique.length ? ` · ${unique.slice(0, 3).join(", ")}` : ""}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
         )}
-        {messages.map((m, i) => (
-          <div
-            key={i}
-            className={cn(
-              "rounded-xl px-3 py-2 text-sm",
-              m.role === "user" ? "bg-primary/15 ml-8" : "bg-muted mr-8",
-            )}
-          >
-            {m.content}
-          </div>
-        ))}
-      </div>
-      <div className="mt-3 flex gap-2">
-        <input
-          className="flex-1 rounded-xl border border-border px-3 py-2 text-sm"
-          placeholder={flags.ollama ? "Message your buddy…" : "Buddy unavailable"}
-          disabled={!flags.ollama || streaming}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && void send()}
-        />
-        <button
-          type="button"
-          disabled={!flags.ollama || streaming}
-          onClick={() => void send()}
-          className="rounded-xl bg-primary px-4 text-sm text-primary-foreground disabled:opacity-50"
-        >
-          Send
-        </button>
-      </div>
+      </section>
     </div>
   );
 }
@@ -512,31 +621,36 @@ function SettingsView({
   guest: NonNullable<ReturnType<typeof useApp>["guest"]>;
   setGuest: (s: typeof guest) => Promise<void>;
 }) {
-  const { user } = useApp();
+  const { user, refreshGuest } = useApp();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [showEmail, setShowEmail] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+
+  async function google() {
+    setBusy(true);
+    setMsg("");
+    const { error } = await signInWithGoogle();
+    if (error) setMsg(error);
+    setBusy(false);
+  }
 
   async function signUp() {
-    const supabase = (await import("@/lib/supabase/client")).createClient();
-    if (!supabase) return;
-    const { error } = await supabase.auth.signUp({ email, password });
-    setMsg(error?.message ?? "Check your email to confirm.");
+    setBusy(true);
+    setMsg("");
+    const res = await signUpWithEmailPassword(email, password);
+    setMsg(res.error ?? "Check your email to confirm, then sign in.");
+    setBusy(false);
   }
 
   async function signIn() {
-    const supabase = (await import("@/lib/supabase/client")).createClient();
-    if (!supabase) return;
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) {
-      setMsg(error.message);
-      return;
-    }
-    if (data.user) {
-      const { migrateGuestToSupabase } = await import("@/lib/guest/migrate-to-supabase");
-      await migrateGuestToSupabase(supabase, data.user.id, guest);
-      setMsg("Signed in. Your plan is now synced to your account.");
-    }
+    setBusy(true);
+    setMsg("");
+    const res = await signInWithEmailPassword(email, password, guest);
+    setMsg(res.error ?? "Signed in. Your plan is synced.");
+    setBusy(false);
   }
 
   async function testPush() {
@@ -546,11 +660,57 @@ function SettingsView({
   }
 
   return (
-    <div className="px-4 py-6 space-y-4">
-      <h2 className="text-xl font-bold">Settings</h2>
+    <div className="space-y-4 px-4 py-6">
+      <h2 className="font-display text-2xl font-bold">Profile</h2>
+
+      <ProfileSummaryCard
+        profile={guest.profile}
+        buddyProfile={guest.buddyProfile}
+        checkIn={guest.checkIn}
+        workouts={guest.workouts}
+        plan={guest.plan}
+        journeySync={guest.journeySync}
+        syncedEmail={user?.email}
+        onAdvanceLevel={() => {
+          const next =
+            guest.profile.experience_level === "beginner"
+              ? "intermediate"
+              : guest.profile.experience_level === "intermediate"
+                ? "advanced"
+                : null;
+          if (!next) return;
+          void (async () => {
+            await advanceExperienceLevel(next);
+            await refreshGuest();
+          })();
+        }}
+      />
+
       <button
         type="button"
-        className="w-full rounded-xl border border-border py-2 text-sm"
+        onClick={() => setProfileOpen(true)}
+        className="flex w-full items-center justify-between gap-3 rounded-3xl border border-border bg-card px-4 py-4 text-left"
+      >
+        <div className="min-w-0">
+          <p className="text-sm font-semibold">Update profile</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Helps your trainer know you better
+          </p>
+        </div>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+      </button>
+
+      <ProfileEditSheet
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        profile={guest.profile}
+        buddyProfile={guest.buddyProfile}
+        onRefresh={refreshGuest}
+      />
+
+      <button
+        type="button"
+        className="w-full rounded-2xl border border-border py-2.5 text-sm"
         onClick={() => {
           const dark = document.documentElement.classList.toggle("dark");
           localStorage.setItem("theme", dark ? "dark" : "light");
@@ -561,7 +721,7 @@ function SettingsView({
       <label className="block text-sm">
         Time zone
         <input
-          className="mt-1 w-full rounded-lg border border-border px-3 py-2 text-sm"
+          className="mt-1 w-full rounded-2xl border border-border bg-background px-3 py-2 text-sm"
           value={guest.profile.timezone}
           onChange={(e) =>
             void setGuest({
@@ -571,81 +731,97 @@ function SettingsView({
           }
         />
       </label>
+
       {!flags.supabase && (
         <NotConfigured
           title="Accounts are unavailable right now"
           description="Your plan and progress are saved on this device."
         />
       )}
-      {flags.supabase && (
-        <div className="space-y-2 rounded-2xl border border-border p-4">
-          <GymPlannerLogo size="sm" variant="mono" className="mb-2" />
-          <p className="text-sm font-medium">Account</p>
+
+      {flags.supabase && !user && (
+        <div className="space-y-3 rounded-3xl border border-border p-4">
+          <GymPlannerLogo size="sm" variant="color" className="mb-1" />
+          <p className="text-sm font-semibold">Sync across devices</p>
           <p className="text-xs text-muted-foreground">
-            Sign in to sync your plan across devices.
+            Google is the fastest way to keep Buddy and your plan everywhere.
           </p>
-          <input
-            className="w-full rounded-lg border border-border px-3 py-2 text-sm"
-            placeholder="Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          <input
-            type="password"
-            className="w-full rounded-lg border border-border px-3 py-2 text-sm"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          <div className="flex gap-2">
-            <button type="button" className="flex-1 rounded-lg border py-2 text-sm" onClick={() => void signIn()}>
-              Sign in
-            </button>
-            <button type="button" className="flex-1 rounded-lg bg-muted py-2 text-sm" onClick={() => void signUp()}>
-              Sign up
-            </button>
-          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void google()}
+            className="w-full rounded-2xl bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+          >
+            {busy ? "Opening Google…" : "Continue with Google"}
+          </button>
+          <button
+            type="button"
+            className="w-full text-center text-xs font-medium text-muted-foreground underline"
+            onClick={() => setShowEmail((v) => !v)}
+          >
+            {showEmail ? "Hide email options" : "Use email instead"}
+          </button>
+          {showEmail && (
+            <div className="space-y-2 pt-1">
+              <input
+                className="w-full rounded-2xl border border-border px-3 py-2 text-sm"
+                placeholder="Email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+              <input
+                type="password"
+                className="w-full rounded-2xl border border-border px-3 py-2 text-sm"
+                placeholder="Password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="flex-1 rounded-2xl border py-2.5 text-sm"
+                  onClick={() => void signIn()}
+                >
+                  Sign in
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="flex-1 rounded-2xl bg-muted py-2.5 text-sm"
+                  onClick={() => void signUp()}
+                >
+                  Sign up
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
+
+      {flags.supabase && user && (
+        <button
+          type="button"
+          className="w-full rounded-2xl border border-border py-2.5 text-sm"
+          onClick={() => void signOut()}
+        >
+          Sign out
+        </button>
+      )}
+
       {flags.push && user && (
         <button
           type="button"
           onClick={() => void testPush()}
-          className="w-full rounded-xl border border-border py-2 text-sm"
+          className="w-full rounded-2xl border border-border py-2.5 text-sm"
         >
           Send a test notification
         </button>
       )}
       {msg && <p className="text-xs text-muted-foreground">{msg}</p>}
+      <div className="pt-2">
+        <PwaRegister />
+      </div>
     </div>
   );
-}
-
-function readFileAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result));
-    r.onerror = reject;
-    r.readAsDataURL(file);
-  });
-}
-
-async function registerLocalNotifications() {
-  if (!("Notification" in window)) return;
-  await Notification.requestPermission();
-  const reg = await navigator.serviceWorker.ready;
-  reg.active?.postMessage({ type: "SYNC_REMINDERS" });
-}
-
-async function syncLocalReminders() {
-  const { loadGuestStore } = await import("@/lib/guest/repository");
-  const store = await loadGuestStore();
-  const reg = await navigator.serviceWorker.register("/sw.js");
-  await navigator.serviceWorker.ready;
-  reg.active?.postMessage({
-    type: "SCHEDULE_LOCAL",
-    sessions: store.sessions.filter((s) => s.status === "planned"),
-    timezone: store.profile.timezone,
-    travel_minutes: store.profile.travel_minutes,
-  });
 }

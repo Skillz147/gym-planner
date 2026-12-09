@@ -1,11 +1,17 @@
 {
+  "id": "/",
   "name": "Gym Planner",
   "short_name": "Gym Planner",
-  "description": "Plan workouts, show up on time, and train with your AI gym buddy.",
+  "description": "Plan workouts, show up on time, and train with your AI gym buddy. Offline-first schedule, diet, gear, and reminders.",
+  "lang": "en",
+  "dir": "ltr",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "background_color": "#0B0F14",
   "theme_color": "#0B0F14",
+  "categories": ["fitness", "health", "lifestyle", "productivity"],
   "icons": [
     {
       "src": "/icons/icon-192.png",

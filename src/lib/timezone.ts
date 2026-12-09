@@ -44,10 +44,21 @@ export function localDateTimeToUtc(
 export function formatInTimezone(
   isoUtc: string,
   timezone: string,
-  pattern = "EEE, MMM d · HH:mm",
+  pattern = "EEE, MMM d · h:mm a",
 ): string {
   const zoned = toZonedTime(parseISO(isoUtc), timezone);
   return format(zoned, pattern);
+}
+
+/** Display `HH:mm` (24h storage) as 12-hour clock, e.g. `18:00` → `6:00 PM`. */
+export function formatTime12h(timeLocal: string): string {
+  const [hRaw, mRaw] = timeLocal.split(":");
+  const h24 = Number(hRaw);
+  const m = Number(mRaw ?? 0);
+  if (!Number.isFinite(h24) || !Number.isFinite(m)) return timeLocal;
+  const period = h24 >= 12 ? "PM" : "AM";
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${String(m).padStart(2, "0")} ${period}`;
 }
 
 /** Reminder windows relative to session start (minutes before). */
@@ -56,7 +67,20 @@ export const REMINDER_OFFSETS = {
   time_to_leave: 45,
 } as const;
 
-export type ReminderKind = keyof typeof REMINDER_OFFSETS | "missed_nudge" | "weekly_summary";
+export type ReminderKind =
+  | keyof typeof REMINDER_OFFSETS
+  | "missed_nudge"
+  | "weekly_summary"
+  | "daily_checkin"
+  | "streak_risk"
+  | "streak_kickstart"
+  | "meal_breakfast"
+  | "meal_lunch"
+  | "meal_dinner"
+  | "meal_snack"
+  | "morning_focus"
+  | "midday_log"
+  | "evening_grow";
 
 export function reminderFireAt(
   sessionStartUtc: Date,
