@@ -38,6 +38,10 @@ function cleanItems(parsed: unknown): { name: string; category: string; equipmen
     const name = typeof it.name === "string" && it.name.trim() ? it.name.trim().slice(0, 80) : "";
     let equipment_tags = normalizeEquipmentTags(it.equipment_tags);
     if (!equipment_tags.length && name) equipment_tags = normalizeEquipmentTags([name]);
+    // A dumbbell / kettlebell / plate storage rack is not a squat rack.
+    if (/(dumbbell|kettlebell|plate|weight)\s*(rack|stand|tree|holder|storage)/i.test(name) && !/(power|squat|half)\s*rack/i.test(name)) {
+      equipment_tags = equipment_tags.filter((t) => t !== "rack");
+    }
     if (!name && !equipment_tags.length) continue;
     const key = name.toLowerCase();
     if (seen.has(key)) continue;
