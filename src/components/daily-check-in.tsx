@@ -71,7 +71,7 @@ export function DailyCheckIn({
               type="button"
               disabled={pending}
               onClick={checkInToday}
-              className="rounded-2xl bg-primary px-3.5 py-2.5 text-xs font-semibold text-primary-foreground disabled:opacity-60"
+              className="shrink-0 whitespace-nowrap rounded-2xl bg-primary px-3.5 py-2.5 text-xs font-semibold text-primary-foreground disabled:opacity-60"
             >
               {pending ? "…" : "Check in"}
             </button>
