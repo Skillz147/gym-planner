@@ -85,23 +85,21 @@ select {
 /*
  * Safe areas (iPhone notch / Dynamic Island / home indicator).
  * App shell is position:fixed; inset:0 so viewport-fit=cover fills the real screen.
- *
- * Tab bar must keep icon+label fully above the home indicator. Use a hard floor
- * so Safari / PWA never sit flush even when env(safe-area) reports 0.
+ * Bottom nav: only the real inset under the labels — no extra floor that floats
+ * the icons halfway up the screen.
  */
 :root {
   --sat: env(safe-area-inset-top, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
   --sal: env(safe-area-inset-left, 0px);
   --sar: env(safe-area-inset-right, 0px);
-  /* Icon + label row only (no home-indicator). */
-  --tabbar-content-h: 3.5rem;
-  /* Space under labels: home indicator + breathing room. */
-  --tabbar-safe-bottom: max(1.75rem, calc(var(--sab) + 0.5rem));
-  /* Total chrome height for scroll padding / FAB offset. */
+  /* Compact icon + label row (matches typical iOS tab bar content). */
+  --tabbar-content-h: 3rem;
+  /* Exactly the home-indicator inset — nothing more. */
+  --tabbar-safe-bottom: var(--sab);
   --tabbar-h: calc(var(--tabbar-content-h) + var(--tabbar-safe-bottom));
-  --header-h: 3.25rem;
-  --header-safe-top: max(0.75rem, calc(var(--sat) + 0.25rem));
+  --header-h: 3rem;
+  --header-safe-top: var(--sat);
 }
 
 html {
@@ -126,7 +124,7 @@ html {
 
 /* Scroll areas that sit above the bottom tab bar. */
 @utility pb-tabbar {
-  padding-bottom: calc(var(--tabbar-h) + 1.25rem);
+  padding-bottom: calc(var(--tabbar-h) + 1rem);
 }
 
 /* Floating controls (buddy button, prompts) above the bottom tab bar. */

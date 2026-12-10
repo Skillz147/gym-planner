@@ -291,7 +291,7 @@ export function AppViews() {
       className="fixed inset-x-0 bottom-0 z-30 border-t border-border/80 bg-background/95 backdrop-blur-md pb-safe"
       aria-label="Main"
     >
-      <div className="mx-auto flex h-[var(--tabbar-content-h)] max-w-lg items-stretch gap-1 px-2 pt-1">
+      <div className="mx-auto flex h-[var(--tabbar-content-h)] max-w-lg items-stretch px-1">
         {(
           [
             ["home", "Home", Home],
@@ -307,15 +307,15 @@ export function AppViews() {
               type="button"
               onClick={() => setTab(id)}
               className={cn(
-                "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[10px] font-semibold leading-none tracking-wide",
+                "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-medium leading-none",
                 active
                   ? "bg-primary/15 text-primary"
                   : "text-muted-foreground",
               )}
             >
               <Icon
-                className="h-5 w-5 shrink-0"
-                strokeWidth={active ? 2.35 : 1.75}
+                className="h-[22px] w-[22px] shrink-0"
+                strokeWidth={active ? 2.25 : 1.75}
                 aria-hidden
               />
               <span className="truncate">{label}</span>
