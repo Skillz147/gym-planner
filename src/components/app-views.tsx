@@ -8,6 +8,7 @@ import {
 import { OnboardingWizard } from "./onboarding-wizard";
 import { BuddyIntro } from "./buddy-intro";
 import { NotificationPrompt } from "./notification-prompt";
+import { AppUpdatePrompt } from "./app-update-prompt";
 import { SyncAccountPrompt } from "./sync-account-prompt";
 import { AuthNotice } from "./auth-notice";
 import { GoogleButton } from "./ui/google-button";
@@ -236,6 +237,7 @@ export function AppViews() {
         </div>
 
         <NotificationPrompt />
+        <AppUpdatePrompt />
         <AuthNotice />
         <SyncAccountPrompt onOpenSettings={() => setTab("settings")} />
         <RewardsSheet

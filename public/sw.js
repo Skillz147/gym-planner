@@ -1,6 +1,6 @@
 /* Gym Planner service worker — offline shell + local scheduled notifications */
 
-const CACHE = "gym-planner-v5";
+const CACHE = "gym-planner-v6";
 const SHELL = [
   "/",
   "/manifest.webmanifest",
@@ -13,10 +13,7 @@ const SHELL = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE)
-      .then((c) => c.addAll(SHELL))
-      .then(() => self.skipWaiting()),
+    caches.open(CACHE).then((c) => c.addAll(SHELL)),
   );
 });
 
@@ -92,6 +89,11 @@ function scheduleList(items, idPrefix) {
 self.addEventListener("message", (event) => {
   const data = event.data;
   if (!data || typeof data !== "object") return;
+
+  if (data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+    return;
+  }
 
   if (data.type === "SCHEDULE_LOCAL" && Array.isArray(data.sessions)) {
     clearTimersByPrefix("gym30-");
