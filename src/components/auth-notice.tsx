@@ -24,7 +24,10 @@ export function AuthNotice() {
         setNotice(
           failed
             ? { kind: "error", text: SIGN_IN_ERROR }
-            : { kind: "ok", text: "You're signed in. Your plan is saved to your account." },
+            : {
+                kind: "ok",
+                text: "Welcome back — your program is loaded on this device.",
+              },
         ),
       0,
     );

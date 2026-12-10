@@ -972,6 +972,112 @@ export async function claimCheckInReward(): Promise<GuestStore> {
   return loadGuestStore();
 }
 
+/**
+ * Pull a signed-in account's training profile into local guest state so
+ * returning users skip onboarding on a new device.
+ * Never overwrites a local profile that already finished onboarding.
+ */
+export async function hydrateAccountFromRemote(
+  userId: string,
+): Promise<GuestStore> {
+  const store = await loadGuestStore();
+  if (store.profile.onboarding_completed_at) {
+    return store;
+  }
+
+  try {
+    const { createClient } = await import("@/lib/supabase/client");
+    const supabase = createClient();
+    if (!supabase) return store;
+
+    const { data, error } = await supabase
+      .from("profiles")
+      .select(
+        "display_name, timezone, experience_level, goal, days_per_week, session_length_minutes, preferred_training_times, injuries_limitations, training_location, units, travel_minutes, country_code, height_cm, weight_kg, age_years, sex, onboarding_completed_at, buddy_profile",
+      )
+      .eq("id", userId)
+      .maybeSingle();
+
+    if (error) {
+      console.error("[account] pull profile failed", error.message);
+      return store;
+    }
+    if (!data?.onboarding_completed_at || !data.experience_level) {
+      return store;
+    }
+
+    store.profile = normalizeProfile({
+      ...store.profile,
+      display_name:
+        (data.display_name as string | null)?.trim() ||
+        store.profile.display_name,
+      timezone: (data.timezone as string) || store.profile.timezone,
+      experience_level: data.experience_level as GuestProfile["experience_level"],
+      goal: (data.goal as GuestProfile["goal"]) ?? store.profile.goal,
+      days_per_week:
+        data.days_per_week != null
+          ? Number(data.days_per_week)
+          : store.profile.days_per_week,
+      session_length_minutes:
+        data.session_length_minutes != null
+          ? Number(data.session_length_minutes)
+          : store.profile.session_length_minutes,
+      preferred_training_times: Array.isArray(data.preferred_training_times)
+        ? (data.preferred_training_times as string[])
+        : store.profile.preferred_training_times,
+      injuries_limitations:
+        (data.injuries_limitations as string | null) ??
+        store.profile.injuries_limitations,
+      training_location:
+        (data.training_location as GuestProfile["training_location"]) ??
+        store.profile.training_location,
+      units: (data.units as GuestProfile["units"]) ?? store.profile.units,
+      travel_minutes:
+        data.travel_minutes != null
+          ? Number(data.travel_minutes)
+          : store.profile.travel_minutes,
+      country_code:
+        (data.country_code as string | null) ?? store.profile.country_code,
+      height_cm:
+        data.height_cm != null ? Number(data.height_cm) : store.profile.height_cm,
+      weight_kg:
+        data.weight_kg != null ? Number(data.weight_kg) : store.profile.weight_kg,
+      age_years:
+        data.age_years != null ? Number(data.age_years) : store.profile.age_years,
+      sex: (data.sex as GuestProfile["sex"]) ?? store.profile.sex,
+      onboarding_completed_at: data.onboarding_completed_at as string,
+    });
+
+    if (data.buddy_profile && typeof data.buddy_profile === "object") {
+      store.buddyProfile = normalizeBuddyProfile(
+        data.buddy_profile as BuddyAthleteProfile,
+      );
+      if (store.buddyProfile.preferred_name.trim()) {
+        store.profile.display_name = store.buddyProfile.preferred_name.trim();
+      }
+    }
+
+    if (typeof store.profile.days_per_week === "number") {
+      store.checkIn.weeklyGoal = Math.min(
+        7,
+        Math.max(1, store.profile.days_per_week),
+      );
+    }
+
+    store.journeySync = undefined;
+    syncTrainingSystem(store);
+    ensureWeeklyDietOnStore(store, true);
+    if (store.buddyProfile?.intro_completed_at) {
+      applyBuddyAutoSchedule(store, true);
+    }
+    await saveGuestStore(store);
+    return store;
+  } catch (err) {
+    console.error("[account] pull profile failed", err);
+    return store;
+  }
+}
+
 /** Hydrate local check-in from DB when signed in; upload local-only days once. */
 export async function hydrateCheckInFromRemote(
   userId: string,

@@ -130,7 +130,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <JsonLd />
         <ThemeScript />
         <AppProvider flags={flags}>
-          <main className="mx-auto flex min-h-0 w-full max-w-lg flex-1 flex-col overflow-hidden">
+          <main className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
             {children}
           </main>
         </AppProvider>

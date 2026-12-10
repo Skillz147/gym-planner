@@ -246,14 +246,14 @@ export function BuddyWidget() {
   return (
     <>
       {widgetOpen && (
-        <div className="fixed inset-0 z-50 mx-auto w-full max-w-lg">
+        <div className="gp-sheet-root">
           <button
             type="button"
-            className="absolute inset-0 bg-black/45"
+            className="gp-sheet-backdrop"
             aria-label="Close chat"
             onClick={() => setWidgetOpen(false)}
           />
-          <section className="absolute inset-x-0 bottom-0 z-20 flex h-[min(88dvh,720px)] w-full flex-col rounded-t-[1.75rem] bg-background px-4 pb-[max(0.75rem,var(--sab))] pt-3 shadow-[0_-18px_50px_rgba(0,0,0,0.55)]">
+          <section className="gp-sheet-panel bg-background px-4 pb-[max(0.75rem,var(--sab))] pt-3 md:h-[min(88dvh,720px)]">
             <BuddyChatPanel
               compact
               onClose={() => setWidgetOpen(false)}

@@ -1,10 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import type { LucideIcon } from "lucide-react";
 import { Calendar, ClipboardList, Home, Wrench } from "lucide-react";
-import "./app-chrome.css";
 
 export type AppTabId = "home" | "schedule" | "log" | "equipment";
 
@@ -22,13 +19,7 @@ export function AppTabBar({
   tab: AppTabId | "settings";
   onChange: (tab: AppTabId) => void;
 }) {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  const bar = (
+  return (
     <nav className="gp-tabbar" aria-label="Main">
       <div className="gp-tabbar__row">
         {TABS.map(({ id, label, Icon }) => {
@@ -53,8 +44,4 @@ export function AppTabBar({
       </div>
     </nav>
   );
-
-  /* Portal to <body> so no app-shell / overflow ancestor can offset fixed. */
-  if (!mounted) return null;
-  return createPortal(bar, document.body);
 }

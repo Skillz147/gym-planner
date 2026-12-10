@@ -99,6 +99,16 @@ export async function ensureNotificationPermission(): Promise<boolean> {
     if (result !== "granted") return false;
   }
   await enableOnDeviceReminders();
+  // Best-effort Web Push registration when signed in + VAPID configured.
+  try {
+    const { getPublicEnv } = await import("@/lib/env.public");
+    if (getPublicEnv().NEXT_PUBLIC_VAPID_PUBLIC_KEY) {
+      const { subscribeWebPush } = await import("@/lib/web-push-client");
+      await subscribeWebPush();
+    }
+  } catch {
+    /* local reminders still work without server push */
+  }
   return true;
 }
 

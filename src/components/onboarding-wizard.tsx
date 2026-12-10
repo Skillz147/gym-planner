@@ -31,6 +31,7 @@ import { GymPlannerLogo } from "./brand/gym-planner-logo";
 import { useApp } from "./providers/app-provider";
 import { formatTime12h } from "@/lib/timezone";
 import { cn } from "@/lib/utils";
+import { AUTH_ERROR_MESSAGE, GoogleButton } from "./ui/google-button";
 
 const STEPS = [
   "experience",
@@ -55,7 +56,9 @@ const goalIcons: Record<Goal, LucideIcon> = {
 };
 
 export function OnboardingWizard({ onDone }: { onDone: () => void }) {
-  const { completeOnboarding } = useApp();
+  const { completeOnboarding, flags } = useApp();
+  const [started, setStarted] = useState(false);
+  const [authError, setAuthError] = useState("");
   const [step, setStep] = useState(0);
   const [experience_level, setLevel] = useState<ExperienceLevel>("beginner");
   const [goal, setGoal] = useState<Goal>("general_fitness");
@@ -89,7 +92,7 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 mx-auto w-full max-w-lg">
+    <div className="gp-sheet-root">
       {/* Full-bleed backdrop — sheet sits on top of this, not stretched into it */}
       <div className="absolute inset-0 overflow-hidden">
         <Image
@@ -110,17 +113,63 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
           className="drop-shadow-sm"
           wordmarkClassName="text-white"
         />
-        <span className="rounded-full bg-black/40 px-2.5 py-1 text-[11px] font-medium text-white/90 backdrop-blur-sm">
-          {step + 1} / {STEPS.length}
-        </span>
+        {started ? (
+          <span className="rounded-full bg-black/40 px-2.5 py-1 text-[11px] font-medium text-white/90 backdrop-blur-sm">
+            {step + 1} / {STEPS.length}
+          </span>
+        ) : null}
       </header>
 
       {/* Bottom sheet: height = content only, grows from the bottom */}
       <section
-        className="absolute inset-x-0 bottom-0 z-20 flex max-h-[min(88dvh,100%)] w-full flex-col rounded-t-[1.75rem] bg-card shadow-[0_-18px_50px_rgba(0,0,0,0.55)]"
+        className="gp-sheet-panel"
       >
         <div className="mx-auto mt-2.5 h-1 w-12 shrink-0 rounded-full bg-muted-foreground/30" aria-hidden />
 
+        {!started ? (
+          <div className="min-h-0 w-full overflow-y-auto overscroll-contain px-5 pb-5 pt-3">
+            <div className="animate-step-in mb-5 w-full">
+              <h1 className="font-display text-2xl font-bold leading-snug tracking-tight">
+                Your program starts here
+              </h1>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                Already have an account? Continue with Google and pick up where
+                you left off — no need to set everything up again.
+              </p>
+            </div>
+
+            <div className="flex w-full flex-col gap-3">
+              {flags.supabase ? (
+                <>
+                  <GoogleButton
+                    onError={(message) =>
+                      setAuthError(message || AUTH_ERROR_MESSAGE)
+                    }
+                  />
+                  {authError ? (
+                    <p className="text-center text-xs text-red-400">{authError}</p>
+                  ) : null}
+                  <div className="flex items-center gap-3 py-0.5">
+                    <span className="h-px flex-1 bg-border" aria-hidden />
+                    <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                      or
+                    </span>
+                    <span className="h-px flex-1 bg-border" aria-hidden />
+                  </div>
+                </>
+              ) : null}
+
+              <button
+                type="button"
+                onClick={() => setStarted(true)}
+                className="w-full rounded-2xl bg-primary py-3.5 text-sm font-semibold text-primary-foreground"
+              >
+                Start new program
+              </button>
+            </div>
+          </div>
+        ) : (
+        <>
         <div className="min-h-0 w-full overflow-y-auto overscroll-contain px-5 pb-3 pt-3">
           <div className="mb-3 h-1 w-full overflow-hidden rounded-full bg-muted">
             <div
@@ -236,22 +285,18 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
         </div>
 
         <footer className="w-full shrink-0 border-t border-border px-5 py-3 pb-[calc(var(--sab)+0.75rem)]">
-          <div
-            className={cn(
-              "grid w-full gap-2",
-              step > 0 ? "grid-cols-[minmax(5.5rem,auto)_1fr]" : "grid-cols-1",
-            )}
-          >
-            {step > 0 ? (
-              <button
-                type="button"
-                className="inline-flex w-full items-center justify-center gap-1 rounded-2xl border border-border py-3.5 text-sm font-medium"
-                onClick={() => setStep((s) => s - 1)}
-              >
-                <ChevronLeft className="h-4 w-4" />
-                Back
-              </button>
-            ) : null}
+          <div className="grid w-full grid-cols-[minmax(5.5rem,auto)_1fr] gap-2">
+            <button
+              type="button"
+              className="inline-flex w-full items-center justify-center gap-1 rounded-2xl border border-border py-3.5 text-sm font-medium"
+              onClick={() => {
+                if (step > 0) setStep((s) => s - 1);
+                else setStarted(false);
+              }}
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Back
+            </button>
             <button
               type="button"
               disabled={submitting}
@@ -266,6 +311,8 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
             </button>
           </div>
         </footer>
+        </>
+        )}
       </section>
     </div>
   );

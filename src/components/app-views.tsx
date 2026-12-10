@@ -15,6 +15,8 @@ import { SiteFooterLinks } from "./legal/site-footer-links";
 import { AppLoading } from "./brand/app-loading";
 import { AppHeader } from "./app-header";
 import { AppTabBar } from "./app-tab-bar";
+import { ConfirmDialog } from "./confirm-dialog";
+import { DesktopNotice } from "./desktop-notice";
 import { GymPlannerLogo } from "./brand/gym-planner-logo";
 import { useApp } from "./providers/app-provider";
 import { BuddyChatProvider } from "./providers/buddy-chat-provider";
@@ -175,64 +177,72 @@ export function AppViews() {
   return (
     <BuddyChatProvider>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        {!hideChrome && (
-          <AppHeader
-            onOpenSettings={() => setTab("settings")}
-            onOpenRewards={() => setRewardsOpen(true)}
-            onOpenDiet={() => setDietOpen(true)}
-            prestige={rewardSnap.points}
-            trophyCount={rewardSnap.trophyCount}
-            hasDietPlan={Boolean(guest.dietPlan)}
-          />
-        )}
+        {!hideChrome && <DesktopNotice />}
 
-        <div
-          className={
-            hideChrome
-              ? "min-h-0 flex-1 overflow-y-auto"
-              : "gp-main--with-tabbar min-h-0 flex-1 overflow-y-auto"
-          }
-        >
-          {tab === "home" && (
-            <HomeView
-              guest={guest}
-              onRefresh={refreshGuest}
-              onTrophiesEarned={queueTrophyCelebration}
-              onOpenWeekReview={() => setWeekReviewOpen(true)}
-              onStartGymMode={() => {
-                setTab("log");
-                setGymModeOpen(true);
-              }}
-            />
-          )}
-          {tab === "schedule" && (
-            <ScheduleView
-              guest={guest}
-              onStartGymMode={() => {
-                setTab("log");
-                setGymModeOpen(true);
-              }}
-            />
-          )}
-          {tab === "log" && (
-            <LogView
-              guest={guest}
-              onRefresh={refreshGuest}
-              onTrophiesEarned={queueTrophyCelebration}
-              onStartGymMode={() => setGymModeOpen(true)}
-              onSessionShared={setSessionShare}
-            />
-          )}
-          {tab === "equipment" && (
-            <GearsView
-              guest={guest}
-              ollamaEnabled={flags.ollama}
-              onRefresh={refreshGuest}
-            />
-          )}
-          {tab === "settings" && (
-            <SettingsView flags={flags} guest={guest} setGuest={setGuest} />
-          )}
+        <div className="gp-desktop-shell">
+          {!hideChrome && <AppTabBar tab={tab} onChange={setTab} />}
+
+          <div className="gp-desktop-stage">
+            {!hideChrome && (
+              <AppHeader
+                onOpenSettings={() => setTab("settings")}
+                onOpenRewards={() => setRewardsOpen(true)}
+                onOpenDiet={() => setDietOpen(true)}
+                prestige={rewardSnap.points}
+                trophyCount={rewardSnap.trophyCount}
+                hasDietPlan={Boolean(guest.dietPlan)}
+              />
+            )}
+
+            <div
+              className={
+                hideChrome
+                  ? "min-h-0 flex-1 overflow-y-auto"
+                  : "gp-main--with-tabbar min-h-0 flex-1 overflow-y-auto"
+              }
+            >
+              {tab === "home" && (
+                <HomeView
+                  guest={guest}
+                  onRefresh={refreshGuest}
+                  onTrophiesEarned={queueTrophyCelebration}
+                  onOpenWeekReview={() => setWeekReviewOpen(true)}
+                  onStartGymMode={() => {
+                    setTab("log");
+                    setGymModeOpen(true);
+                  }}
+                />
+              )}
+              {tab === "schedule" && (
+                <ScheduleView
+                  guest={guest}
+                  onStartGymMode={() => {
+                    setTab("log");
+                    setGymModeOpen(true);
+                  }}
+                />
+              )}
+              {tab === "log" && (
+                <LogView
+                  guest={guest}
+                  onRefresh={refreshGuest}
+                  onTrophiesEarned={queueTrophyCelebration}
+                  onStartGymMode={() => setGymModeOpen(true)}
+                  onSessionShared={setSessionShare}
+                />
+              )}
+              {tab === "equipment" && (
+                <GearsView
+                  guest={guest}
+                  ollamaEnabled={flags.ollama}
+                  onRefresh={refreshGuest}
+                />
+              )}
+              {tab === "settings" && (
+                <SettingsView flags={flags} guest={guest} setGuest={setGuest} />
+              )}
+            </div>
+          </div>
         </div>
 
         <NotificationPrompt />
@@ -288,7 +298,6 @@ export function AppViews() {
         )}
 
         {!hideChrome && <BuddyWidget />}
-        {!hideChrome && <AppTabBar tab={tab} onChange={setTab} />}
       </div>
     </BuddyChatProvider>
   );
@@ -315,99 +324,116 @@ function HomeView({
   const showSundayNudge = isLocalSunday(guest.profile.timezone);
 
   return (
-    <div className="space-y-6 px-4 py-6">
-      <div>
+    <div className="gp-page px-4 py-6 md:px-8 md:py-8">
+      <div className="mb-6 md:mb-8">
         <p className="text-sm text-muted-foreground">Welcome back</p>
-        <h2 className="font-display text-3xl font-bold tracking-tight">
+        <h2 className="font-display text-3xl font-bold tracking-tight md:text-4xl">
           {guest.profile.display_name}
         </h2>
       </div>
 
-      <DailyCheckIn
-        checkIn={guest.checkIn}
-        timezone={guest.profile.timezone}
-        onRefresh={onRefresh}
-        onTrophiesEarned={onTrophiesEarned}
-      />
+      <div className="gp-home-grid space-y-6 md:space-y-0">
+        <div className="gp-home-grid__primary space-y-6">
+          <DailyCheckIn
+            checkIn={guest.checkIn}
+            timezone={guest.profile.timezone}
+            onRefresh={onRefresh}
+            onTrophiesEarned={onTrophiesEarned}
+          />
 
-      <MotivationBanner
-        context={{
-          goal: guest.profile.goal,
-          experience_level: guest.profile.experience_level,
-          days_per_week: guest.profile.days_per_week,
-          workoutsLogged: guest.workouts.length,
-          sessionsCompleted,
-          ...(() => {
-            const s = buildCheckInSnapshot(guest.checkIn, guest.profile.timezone);
-            return {
-              checkedToday: s.checkedToday,
-              streakActive: s.streakActive,
-              streak: s.streak,
-              consecutive: s.consecutive,
-              daysToKickstart: s.daysToKickstart,
-            };
-          })(),
-        }}
-      />
+          <MotivationBanner
+            context={{
+              goal: guest.profile.goal,
+              experience_level: guest.profile.experience_level,
+              days_per_week: guest.profile.days_per_week,
+              workoutsLogged: guest.workouts.length,
+              sessionsCompleted,
+              ...(() => {
+                const s = buildCheckInSnapshot(
+                  guest.checkIn,
+                  guest.profile.timezone,
+                );
+                return {
+                  checkedToday: s.checkedToday,
+                  streakActive: s.streakActive,
+                  streak: s.streak,
+                  consecutive: s.consecutive,
+                  daysToKickstart: s.daysToKickstart,
+                };
+              })(),
+            }}
+          />
 
-      <section className="rounded-3xl border border-border bg-gradient-to-br from-primary/12 via-card to-card p-5">
-        <h3 className="font-display text-lg font-semibold">Next session</h3>
-        {next ? (
-          <>
-            <p className="mt-2 text-sm font-medium">
-              {formatInTimezone(next.scheduled_at, guest.profile.timezone)}
-            </p>
-            <button
-              type="button"
-              onClick={onStartGymMode}
-              className="mt-4 w-full rounded-2xl bg-primary py-3 text-sm font-semibold text-primary-foreground"
-            >
-              Start Gym Mode
-            </button>
-          </>
-        ) : (
-          <p className="mt-2 text-sm text-muted-foreground">
-            Buddy is booking your week — open Schedule in a moment.
-          </p>
-        )}
-      </section>
-
-      <section className="rounded-3xl border border-border bg-card p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h3 className="font-display text-lg font-semibold">Week in review</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {showSundayNudge
-                ? "Sunday check — sessions, check-ins, and one tip."
-                : "Last 7 days of training + check-ins."}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onOpenWeekReview}
-            className="shrink-0 rounded-full border border-border px-3 py-1.5 text-xs font-semibold"
-          >
-            Open
-          </button>
+          <section className="rounded-3xl border border-border bg-gradient-to-br from-primary/12 via-card to-card p-5 md:p-6">
+            <h3 className="font-display text-lg font-semibold md:text-xl">
+              Next session
+            </h3>
+            {next ? (
+              <>
+                <p className="mt-2 text-sm font-medium md:text-base">
+                  {formatInTimezone(next.scheduled_at, guest.profile.timezone)}
+                </p>
+                <button
+                  type="button"
+                  onClick={onStartGymMode}
+                  className="mt-4 w-full rounded-2xl bg-primary py-3 text-sm font-semibold text-primary-foreground md:max-w-sm md:py-3.5 md:text-base"
+                >
+                  Start Gym Mode
+                </button>
+              </>
+            ) : (
+              <p className="mt-2 text-sm text-muted-foreground">
+                Buddy is booking your week — open Schedule in a moment.
+              </p>
+            )}
+          </section>
         </div>
-      </section>
 
-      {plan && (
-        <section className="rounded-3xl border border-border bg-card p-5">
-          <h3 className="font-display text-lg font-semibold">{plan.name}</h3>
-          <ul className="mt-4 space-y-3 text-sm">
-            {plan.days.map((d) => (
-              <li
-                key={d.id}
-                className="flex items-start justify-between gap-3 border-b border-border/60 pb-3 last:border-0 last:pb-0"
+        <div className="gp-home-grid__side space-y-6">
+          <section className="rounded-3xl border border-border bg-card p-5 md:p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="font-display text-lg font-semibold md:text-xl">
+                  Week in review
+                </h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {showSundayNudge
+                    ? "Sunday check — sessions, check-ins, and one tip."
+                    : "Last 7 days of training + check-ins."}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenWeekReview}
+                className="shrink-0 rounded-full border border-border px-3 py-1.5 text-xs font-semibold"
               >
-                <span className="font-medium">{d.label}</span>
-                <span className="text-right text-muted-foreground">{d.focus}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+                Open
+              </button>
+            </div>
+          </section>
+
+          {plan && (
+            <section className="rounded-3xl border border-border bg-card p-5 md:p-6">
+              <h3 className="font-display text-lg font-semibold md:text-xl">
+                {plan.name}
+              </h3>
+              <ul className="mt-4 grid gap-3 text-sm md:grid-cols-2 md:gap-4">
+                {plan.days.map((d) => (
+                  <li
+                    key={d.id}
+                    className="flex items-start justify-between gap-3 rounded-2xl border border-border/60 bg-background/40 px-3 py-3"
+                  >
+                    <span className="font-medium">{d.label}</span>
+                    <span className="text-right text-muted-foreground">
+                      {d.focus}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -545,12 +571,26 @@ function LogView({
     : null;
 
   return (
-    <div className="space-y-5 px-4 py-6">
-      <div>
-        <h2 className="font-display text-2xl font-bold tracking-tight">Workout log</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Same workout as Schedule — log the session that&apos;s booked.
-        </p>
+    <div className="gp-page space-y-4 px-4 py-6 md:space-y-5 md:px-8 md:py-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="font-display text-2xl font-bold tracking-tight">
+            Workout log
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Same workout as Schedule — log the session that&apos;s booked.
+          </p>
+        </div>
+        {loggedSets.length > 0 && (
+          <button
+            type="button"
+            disabled={pending}
+            onClick={finishSession}
+            className="rounded-2xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+          >
+            {pending ? "Saving…" : "Finish session"}
+          </button>
+        )}
       </div>
 
       {!target ? (
@@ -558,150 +598,159 @@ function LogView({
           No workout queued yet. Your schedule will fill this in.
         </p>
       ) : (
-        <section className="space-y-3">
-          <div className="rounded-3xl border border-border bg-card p-4">
-            <p className="text-xs text-muted-foreground">
-              {target.isToday ? "Today · " : "Next up · "}
-              {when}
-            </p>
-            <p className="mt-0.5 font-display text-xl font-bold tracking-tight">{target.title}</p>
-            {target.lifts.length > 0 && (
-              <p className="mt-1 text-xs text-muted-foreground">
-                {target.lifts.join(" · ")}
+        <>
+          <section className="rounded-3xl border border-border bg-card p-4 md:flex md:items-center md:justify-between md:gap-6 md:p-5">
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-muted-foreground">
+                {target.isToday ? "Today · " : "Next up · "}
+                {when}
               </p>
-            )}
-            {target.alreadyLogged && loggedSets.length === 0 && (
-              <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-primary">
-                <Check className="h-3.5 w-3.5" aria-hidden />
-                Already logged for this session
+              <p className="mt-0.5 font-display text-xl font-bold tracking-tight md:text-2xl">
+                {target.title}
               </p>
-            )}
-            <button
-              type="button"
-              onClick={onStartGymMode}
-              className="mt-3 w-full rounded-2xl bg-primary py-3 text-sm font-semibold text-primary-foreground"
-            >
-              Start Gym Mode
-            </button>
-            <p className="mt-2 text-[11px] text-muted-foreground">
-              Big timers, rest countdown, stay-awake when the browser allows it.
-            </p>
-          </div>
-
-          {exercises.map(({ row, meta }) => {
-            const done = setsFor(row.exercise_id);
-            const vals = inputs[row.exercise_id] ?? { weight: 20, reps: 10 };
-            const tip = progressionSuggestion({
-              lastWeightKg: vals.weight,
-              lastReps: vals.reps,
-              repsMin: row.reps_min,
-              repsMax: row.reps_max,
-            });
-            return (
-              <div
-                key={row.id}
-                className="space-y-3 rounded-3xl border border-border bg-card p-4"
+              {target.lifts.length > 0 && (
+                <p className="mt-1 text-xs text-muted-foreground md:text-sm">
+                  {target.lifts.join(" · ")}
+                </p>
+              )}
+              {target.alreadyLogged && loggedSets.length === 0 && (
+                <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-primary">
+                  <Check className="h-3.5 w-3.5" aria-hidden />
+                  Already logged for this session
+                </p>
+              )}
+            </div>
+            <div className="mt-4 shrink-0 md:mt-0 md:w-56">
+              <button
+                type="button"
+                onClick={onStartGymMode}
+                className="w-full rounded-2xl bg-primary py-3 text-sm font-semibold text-primary-foreground"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-semibold">{meta?.name ?? "Exercise"}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {row.target_sets} sets · {row.reps_min}–{row.reps_max} reps · {row.rest_seconds}s rest
-                    </p>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold tabular-nums text-muted-foreground">
-                    {done.length}/{row.target_sets}
-                  </span>
-                </div>
+                Start Gym Mode
+              </button>
+              <p className="mt-2 hidden text-[11px] text-muted-foreground md:block">
+                Timers, rest countdown, stay-awake.
+              </p>
+            </div>
+          </section>
 
-                {done.length > 0 && (
-                  <ul className="flex flex-wrap gap-1.5">
-                    {done.map((s) => (
-                      <li
-                        key={s.id}
-                        className="rounded-lg bg-primary/12 px-2 py-1 text-[11px] font-medium text-primary"
-                      >
-                        Set {s.set_number}: {s.weight_kg}
-                        {unit} × {s.reps}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="text-[11px] text-muted-foreground">
-                    Weight ({unit})
-                    <input
-                      type="number"
-                      className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
-                      value={vals.weight}
-                      onChange={(e) =>
-                        setInputs((prev) => ({
-                          ...prev,
-                          [row.exercise_id]: {
-                            ...vals,
-                            weight: Number(e.target.value),
-                          },
-                        }))
-                      }
-                    />
-                  </label>
-                  <label className="text-[11px] text-muted-foreground">
-                    Reps
-                    <input
-                      type="number"
-                      className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
-                      value={vals.reps}
-                      onChange={(e) =>
-                        setInputs((prev) => ({
-                          ...prev,
-                          [row.exercise_id]: {
-                            ...vals,
-                            reps: Number(e.target.value),
-                          },
-                        }))
-                      }
-                    />
-                  </label>
-                </div>
-                <p className="text-[11px] text-muted-foreground">{tip.note}</p>
-                <button
-                  type="button"
-                  onClick={() =>
-                    logSet(row.exercise_id, row.target_sets, row.reps_min, row.reps_max)
-                  }
-                  className="w-full rounded-2xl border border-border py-2.5 text-sm font-semibold"
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {exercises.map(({ row, meta }) => {
+              const done = setsFor(row.exercise_id);
+              const vals = inputs[row.exercise_id] ?? {
+                weight: 20,
+                reps: 10,
+              };
+              const tip = progressionSuggestion({
+                lastWeightKg: vals.weight,
+                lastReps: vals.reps,
+                repsMin: row.reps_min,
+                repsMax: row.reps_max,
+              });
+              return (
+                <div
+                  key={row.id}
+                  className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-4"
                 >
-                  Log set {done.length + 1}
-                </button>
-              </div>
-            );
-          })}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-semibold">
+                        {meta?.name ?? "Exercise"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {row.target_sets} sets · {row.reps_min}–{row.reps_max}{" "}
+                        reps · {row.rest_seconds}s rest
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold tabular-nums text-muted-foreground">
+                      {done.length}/{row.target_sets}
+                    </span>
+                  </div>
 
-          <button
-            type="button"
-            disabled={pending || loggedSets.length === 0}
-            onClick={finishSession}
-            className="w-full rounded-2xl bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-          >
-            {pending ? "Saving…" : "Finish session"}
-          </button>
-        </section>
+                  {done.length > 0 && (
+                    <ul className="flex flex-wrap gap-1.5">
+                      {done.map((s) => (
+                        <li
+                          key={s.id}
+                          className="rounded-lg bg-primary/12 px-2 py-1 text-[11px] font-medium text-primary"
+                        >
+                          Set {s.set_number}: {s.weight_kg}
+                          {unit} × {s.reps}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  <div className="mt-auto grid grid-cols-2 gap-2">
+                    <label className="text-[11px] text-muted-foreground">
+                      Weight ({unit})
+                      <input
+                        type="number"
+                        className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
+                        value={vals.weight}
+                        onChange={(e) =>
+                          setInputs((prev) => ({
+                            ...prev,
+                            [row.exercise_id]: {
+                              ...vals,
+                              weight: Number(e.target.value),
+                            },
+                          }))
+                        }
+                      />
+                    </label>
+                    <label className="text-[11px] text-muted-foreground">
+                      Reps
+                      <input
+                        type="number"
+                        className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
+                        value={vals.reps}
+                        onChange={(e) =>
+                          setInputs((prev) => ({
+                            ...prev,
+                            [row.exercise_id]: {
+                              ...vals,
+                              reps: Number(e.target.value),
+                            },
+                          }))
+                        }
+                      />
+                    </label>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">{tip.note}</p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      logSet(
+                        row.exercise_id,
+                        row.target_sets,
+                        row.reps_min,
+                        row.reps_max,
+                      )
+                    }
+                    className="w-full rounded-2xl border border-border py-2.5 text-sm font-semibold"
+                  >
+                    Log set {done.length + 1}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </>
       )}
 
-      <section className="space-y-2">
-        <h3 className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-          History
-        </h3>
-        {guest.workouts.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-border px-3 py-4 text-sm text-muted-foreground">
-            No sessions logged yet.
-          </p>
-        ) : (
-          <ul className="space-y-2">
+      {guest.workouts.length > 0 && (
+        <section className="space-y-2">
+          <h3 className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            History
+          </h3>
+          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {guest.workouts.map((w) => {
               const names = w.sets
-                .map((s) => guest.exercises.find((e) => e.id === s.exercise_id)?.name)
+                .map(
+                  (s) =>
+                    guest.exercises.find((e) => e.id === s.exercise_id)?.name,
+                )
                 .filter(Boolean);
               const unique = [...new Set(names)];
               return (
@@ -710,18 +759,24 @@ function LogView({
                   className="rounded-2xl border border-border bg-card px-3 py-2.5 text-sm"
                 >
                   <p className="font-medium">
-                    {formatInTimezone(w.started_at, guest.profile.timezone, "EEE, MMM d · h:mm a")}
+                    {formatInTimezone(
+                      w.started_at,
+                      guest.profile.timezone,
+                      "EEE, MMM d · h:mm a",
+                    )}
                   </p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {w.sets.length} set{w.sets.length === 1 ? "" : "s"}
-                    {unique.length ? ` · ${unique.slice(0, 3).join(", ")}` : ""}
+                    {unique.length
+                      ? ` · ${unique.slice(0, 3).join(", ")}`
+                      : ""}
                   </p>
                 </li>
               );
             })}
           </ul>
-        )}
-      </section>
+        </section>
+      )}
     </div>
   );
 }
@@ -742,6 +797,8 @@ function SettingsView({
   const [busy, setBusy] = useState(false);
   const [showEmail, setShowEmail] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [signOutOpen, setSignOutOpen] = useState(false);
+  const [signOutBusy, setSignOutBusy] = useState(false);
 
   async function signUp() {
     setBusy(true);
@@ -761,50 +818,178 @@ function SettingsView({
 
   async function testPush() {
     if (!flags.push) return;
+    setMsg("Preparing notification…");
+    const { subscribeWebPush } = await import("@/lib/web-push-client");
+    const sub = await subscribeWebPush();
+    if (!sub.ok) {
+      setMsg(sub.error);
+      return;
+    }
     const res = await fetch("/api/push/test", { method: "POST" });
-    setMsg(res.ok ? "Test notification sent." : "Couldn't send a test notification right now.");
+    if (res.ok) {
+      setMsg("Test notification sent.");
+      return;
+    }
+    const data = (await res.json().catch(() => null)) as { error?: string } | null;
+    setMsg(data?.error || "Couldn't send a test notification right now.");
   }
 
   return (
-    <div className="space-y-4 px-4 py-6">
-      <h2 className="font-display text-2xl font-bold">Profile</h2>
+    <div className="gp-page space-y-4 px-4 py-6 md:px-8 md:py-8">
+      <h2 className="font-display text-2xl font-bold md:text-3xl">Profile</h2>
 
-      <ProfileSummaryCard
-        profile={guest.profile}
-        buddyProfile={guest.buddyProfile}
-        checkIn={guest.checkIn}
-        workouts={guest.workouts}
-        plan={guest.plan}
-        journeySync={guest.journeySync}
-        syncedEmail={user?.email}
-        onAdvanceLevel={() => {
-          const next =
-            guest.profile.experience_level === "beginner"
-              ? "intermediate"
-              : guest.profile.experience_level === "intermediate"
-                ? "advanced"
-                : null;
-          if (!next) return;
-          void (async () => {
-            await advanceExperienceLevel(next);
-            await refreshGuest();
-          })();
-        }}
-      />
+      <div className="gp-desk-split space-y-4 md:space-y-0">
+        <div className="space-y-4">
+          <ProfileSummaryCard
+            profile={guest.profile}
+            buddyProfile={guest.buddyProfile}
+            checkIn={guest.checkIn}
+            workouts={guest.workouts}
+            plan={guest.plan}
+            journeySync={guest.journeySync}
+            syncedEmail={user?.email}
+            onAdvanceLevel={() => {
+              const next =
+                guest.profile.experience_level === "beginner"
+                  ? "intermediate"
+                  : guest.profile.experience_level === "intermediate"
+                    ? "advanced"
+                    : null;
+              if (!next) return;
+              void (async () => {
+                await advanceExperienceLevel(next);
+                await refreshGuest();
+              })();
+            }}
+          />
 
-      <button
-        type="button"
-        onClick={() => setProfileOpen(true)}
-        className="flex w-full items-center justify-between gap-3 rounded-3xl border border-border bg-card px-4 py-4 text-left"
-      >
-        <div className="min-w-0">
-          <p className="text-sm font-semibold">Update profile</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Helps your trainer know you better
-          </p>
+          <button
+            type="button"
+            onClick={() => setProfileOpen(true)}
+            className="flex w-full items-center justify-between gap-3 rounded-3xl border border-border bg-card px-4 py-4 text-left"
+          >
+            <div className="min-w-0">
+              <p className="text-sm font-semibold">Update profile</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Helps your trainer know you better
+              </p>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </button>
         </div>
-        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-      </button>
+
+        <div className="space-y-4">
+          <button
+            type="button"
+            className="w-full rounded-2xl border border-border py-2.5 text-sm"
+            onClick={() => {
+              const dark = document.documentElement.classList.toggle("dark");
+              localStorage.setItem("theme", dark ? "dark" : "light");
+            }}
+          >
+            Toggle light / dark theme
+          </button>
+          <label className="block text-sm">
+            Time zone
+            <input
+              className="mt-1 w-full rounded-2xl border border-border bg-background px-3 py-2 text-sm"
+              value={guest.profile.timezone}
+              onChange={(e) =>
+                void setGuest({
+                  ...guest,
+                  profile: { ...guest.profile, timezone: e.target.value },
+                })
+              }
+            />
+          </label>
+
+          {!flags.supabase && (
+            <NotConfigured
+              title="Accounts are unavailable right now"
+              description="Your plan and progress are saved on this device."
+            />
+          )}
+
+          {flags.supabase && !user && (
+            <div className="space-y-3 rounded-3xl border border-border p-4">
+              <GymPlannerLogo size="sm" variant="color" className="mb-1" />
+              <p className="text-sm font-semibold">Sync across devices</p>
+              <p className="text-xs text-muted-foreground">
+                Google is the fastest way to keep Buddy and your plan
+                everywhere.
+              </p>
+              <GoogleButton onError={setMsg} />
+              <button
+                type="button"
+                className="w-full text-center text-xs font-medium text-muted-foreground underline"
+                onClick={() => setShowEmail((v) => !v)}
+              >
+                {showEmail ? "Hide email options" : "Use email instead"}
+              </button>
+              {showEmail && (
+                <div className="space-y-2 pt-1">
+                  <input
+                    className="w-full rounded-2xl border border-border px-3 py-2 text-sm"
+                    placeholder="Email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                  <input
+                    type="password"
+                    className="w-full rounded-2xl border border-border px-3 py-2 text-sm"
+                    placeholder="Password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className="flex-1 rounded-2xl border py-2.5 text-sm"
+                      onClick={() => void signIn()}
+                    >
+                      Sign in
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className="flex-1 rounded-2xl bg-muted py-2.5 text-sm"
+                      onClick={() => void signUp()}
+                    >
+                      Sign up
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {flags.supabase && user && (
+            <button
+              type="button"
+              className="w-full rounded-2xl border border-border py-2.5 text-sm"
+              onClick={() => setSignOutOpen(true)}
+            >
+              Sign out
+            </button>
+          )}
+
+          {flags.push && user && (
+            <button
+              type="button"
+              onClick={() => void testPush()}
+              className="w-full rounded-2xl border border-border py-2.5 text-sm"
+            >
+              Send a test notification
+            </button>
+          )}
+          {msg && <p className="text-xs text-muted-foreground">{msg}</p>}
+          <div className="pt-2">
+            <PwaRegister />
+          </div>
+          <SiteFooterLinks className="pt-2" />
+        </div>
+      </div>
 
       <ProfileEditSheet
         open={profileOpen}
@@ -814,114 +999,28 @@ function SettingsView({
         onRefresh={refreshGuest}
       />
 
-      <button
-        type="button"
-        className="w-full rounded-2xl border border-border py-2.5 text-sm"
-        onClick={() => {
-          const dark = document.documentElement.classList.toggle("dark");
-          localStorage.setItem("theme", dark ? "dark" : "light");
+      <ConfirmDialog
+        open={signOutOpen}
+        title="Sign out?"
+        body="You’ll stay signed out on this device until you sign in again. Local guest data on this device is kept."
+        confirmLabel="Sign out"
+        tone="default"
+        busy={signOutBusy}
+        onCancel={() => {
+          if (!signOutBusy) setSignOutOpen(false);
         }}
-      >
-        Toggle light / dark theme
-      </button>
-      <label className="block text-sm">
-        Time zone
-        <input
-          className="mt-1 w-full rounded-2xl border border-border bg-background px-3 py-2 text-sm"
-          value={guest.profile.timezone}
-          onChange={(e) =>
-            void setGuest({
-              ...guest,
-              profile: { ...guest.profile, timezone: e.target.value },
-            })
-          }
-        />
-      </label>
-
-      {!flags.supabase && (
-        <NotConfigured
-          title="Accounts are unavailable right now"
-          description="Your plan and progress are saved on this device."
-        />
-      )}
-
-      {flags.supabase && !user && (
-        <div className="space-y-3 rounded-3xl border border-border p-4">
-          <GymPlannerLogo size="sm" variant="color" className="mb-1" />
-          <p className="text-sm font-semibold">Sync across devices</p>
-          <p className="text-xs text-muted-foreground">
-            Google is the fastest way to keep Buddy and your plan everywhere.
-          </p>
-          <GoogleButton onError={setMsg} />
-          <button
-            type="button"
-            className="w-full text-center text-xs font-medium text-muted-foreground underline"
-            onClick={() => setShowEmail((v) => !v)}
-          >
-            {showEmail ? "Hide email options" : "Use email instead"}
-          </button>
-          {showEmail && (
-            <div className="space-y-2 pt-1">
-              <input
-                className="w-full rounded-2xl border border-border px-3 py-2 text-sm"
-                placeholder="Email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-              <input
-                type="password"
-                className="w-full rounded-2xl border border-border px-3 py-2 text-sm"
-                placeholder="Password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={busy}
-                  className="flex-1 rounded-2xl border py-2.5 text-sm"
-                  onClick={() => void signIn()}
-                >
-                  Sign in
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  className="flex-1 rounded-2xl bg-muted py-2.5 text-sm"
-                  onClick={() => void signUp()}
-                >
-                  Sign up
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {flags.supabase && user && (
-        <button
-          type="button"
-          className="w-full rounded-2xl border border-border py-2.5 text-sm"
-          onClick={() => void signOut()}
-        >
-          Sign out
-        </button>
-      )}
-
-      {flags.push && user && (
-        <button
-          type="button"
-          onClick={() => void testPush()}
-          className="w-full rounded-2xl border border-border py-2.5 text-sm"
-        >
-          Send a test notification
-        </button>
-      )}
-      {msg && <p className="text-xs text-muted-foreground">{msg}</p>}
-      <div className="pt-2">
-        <PwaRegister />
-      </div>
-      <SiteFooterLinks className="pt-2" />
+        onConfirm={() => {
+          void (async () => {
+            setSignOutBusy(true);
+            try {
+              await signOut();
+              setSignOutOpen(false);
+            } finally {
+              setSignOutBusy(false);
+            }
+          })();
+        }}
+      />
     </div>
   );
 }

@@ -29,6 +29,7 @@ import {
 import type { GuestEquipment, GuestGym, GuestStore } from "@/lib/guest/types";
 import { compressImageFile, readFileAsDataUrl } from "@/lib/image-compress";
 import { cn } from "@/lib/utils";
+import { ConfirmDialog } from "./confirm-dialog";
 import { NotConfigured } from "./ui/not-configured";
 
 type IdentifySuggestion = {
@@ -53,14 +54,14 @@ function SheetShell({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 mx-auto w-full max-w-lg">
+    <div className="gp-sheet-root">
       <button
         type="button"
-        className="absolute inset-0 bg-black/50"
+        className="gp-sheet-backdrop"
         aria-label="Close"
         onClick={onClose}
       />
-      <section className="absolute inset-x-0 bottom-0 z-20 flex max-h-[min(88dvh,100%)] w-full flex-col rounded-t-[1.75rem] bg-card shadow-[0_-18px_50px_rgba(0,0,0,0.55)]">
+      <section className="gp-sheet-panel">
         <div className="flex items-center justify-between px-5 pb-2 pt-4">
           <div className="min-w-0 pr-3">
             <p className="font-display text-xl font-bold tracking-tight">{title}</p>
@@ -131,15 +132,23 @@ function GymListView({
   onRefresh: () => Promise<void>;
 }) {
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<GuestGym | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  async function removeGym(id: string) {
-    if (!window.confirm("Remove this gym and its equipment?")) return;
-    await deleteGuestGym(id);
-    await onRefresh();
+  async function confirmRemoveGym() {
+    if (!pendingDelete || busy) return;
+    setBusy(true);
+    try {
+      await deleteGuestGym(pendingDelete.id);
+      await onRefresh();
+      setPendingDelete(null);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <div className="space-y-5 px-4 py-6">
+    <div className="gp-page space-y-5 px-4 py-6 md:px-8 md:py-8">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="font-display text-2xl font-bold tracking-tight">Gears</h2>
@@ -179,13 +188,13 @@ function GymListView({
             </button>
           </div>
         ) : (
-          <ul className="space-y-2">
+          <ul className="gp-desk-gym-list space-y-2 md:space-y-0">
             {gyms.map((gym) => (
               <li key={gym.id} className="flex items-stretch gap-2">
                 <button
                   type="button"
                   onClick={() => onOpen(gym.id)}
-                  className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl border border-border bg-card px-3 py-3 text-left transition-colors hover:bg-muted/40"
+                  className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl border border-border bg-card px-3 py-3 text-left transition-colors hover:bg-muted/40 md:px-4 md:py-4"
                 >
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
                     {gym.is_home ? (
@@ -211,7 +220,7 @@ function GymListView({
                 <button
                   type="button"
                   aria-label={`Delete ${gym.name}`}
-                  onClick={() => void removeGym(gym.id)}
+                  onClick={() => setPendingDelete(gym)}
                   className="rounded-2xl border border-border px-3 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden />
@@ -226,6 +235,22 @@ function GymListView({
         open={sheetOpen}
         onClose={() => setSheetOpen(false)}
         onRefresh={onRefresh}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="Remove gym?"
+        body={
+          pendingDelete
+            ? `“${pendingDelete.name}” and all of its equipment will be deleted from this device. This can’t be undone.`
+            : ""
+        }
+        confirmLabel="Remove gym"
+        busy={busy}
+        onCancel={() => {
+          if (!busy) setPendingDelete(null);
+        }}
+        onConfirm={() => void confirmRemoveGym()}
       />
     </div>
   );
@@ -318,6 +343,10 @@ function GymDetailView({
 }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<GuestEquipment | null>(null);
+  const [pendingEqDelete, setPendingEqDelete] = useState<GuestEquipment | null>(
+    null,
+  );
+  const [eqBusy, setEqBusy] = useState(false);
 
   function openAdd() {
     setEditing(null);
@@ -335,7 +364,7 @@ function GymDetailView({
   }
 
   return (
-    <div className="space-y-5 px-4 py-6">
+    <div className="gp-page space-y-5 px-4 py-6 md:px-8 md:py-8">
       <div className="flex items-start gap-3">
         <button
           type="button"
@@ -389,11 +418,11 @@ function GymDetailView({
             </button>
           </div>
         ) : (
-          <ul className="space-y-2">
+          <ul className="gp-desk-gym-list space-y-2 md:space-y-0">
             {gym.equipment.map((eq) => (
               <li
                 key={eq.id}
-                className="flex gap-3 rounded-2xl border border-border bg-card px-3 py-2.5"
+                className="flex gap-3 rounded-2xl border border-border bg-card px-3 py-2.5 md:px-4 md:py-3"
               >
                 <button
                   type="button"
@@ -436,12 +465,7 @@ function GymDetailView({
                   type="button"
                   aria-label={`Remove ${eq.name}`}
                   className="self-center rounded-xl p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                  onClick={() =>
-                    void (async () => {
-                      await deleteGymEquipment(gym.id, eq.id);
-                      await onRefresh();
-                    })()
-                  }
+                  onClick={() => setPendingEqDelete(eq)}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden />
                 </button>
@@ -458,6 +482,34 @@ function GymDetailView({
         ollamaEnabled={ollamaEnabled}
         onClose={closeSheet}
         onRefresh={onRefresh}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingEqDelete)}
+        title="Remove equipment?"
+        body={
+          pendingEqDelete
+            ? `“${pendingEqDelete.name}” will be removed from ${gym.name}. This can’t be undone.`
+            : ""
+        }
+        confirmLabel="Remove"
+        busy={eqBusy}
+        onCancel={() => {
+          if (!eqBusy) setPendingEqDelete(null);
+        }}
+        onConfirm={() => {
+          if (!pendingEqDelete || eqBusy) return;
+          void (async () => {
+            setEqBusy(true);
+            try {
+              await deleteGymEquipment(gym.id, pendingEqDelete.id);
+              await onRefresh();
+              setPendingEqDelete(null);
+            } finally {
+              setEqBusy(false);
+            }
+          })();
+        }}
       />
     </div>
   );

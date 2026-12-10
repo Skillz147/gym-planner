@@ -63,14 +63,33 @@ export function AppProvider({
           const { data } = await supabase.auth.getUser();
           if (mounted) setUser(data.user);
           if (data.user) {
-            const { hydrateCheckInFromRemote } = await import(
-              "@/lib/guest/repository"
-            );
+            const {
+              hydrateAccountFromRemote,
+              hydrateCheckInFromRemote,
+            } = await import("@/lib/guest/repository");
+            await hydrateAccountFromRemote(data.user.id);
             const hydrated = await hydrateCheckInFromRemote(data.user.id);
             if (mounted) setGuestState(hydrated);
           }
-          supabase.auth.onAuthStateChange((_e, session) => {
-            if (mounted) setUser(session?.user ?? null);
+          supabase.auth.onAuthStateChange((event, session) => {
+            if (!mounted) return;
+            setUser(session?.user ?? null);
+            if (
+              session?.user &&
+              (event === "SIGNED_IN" || event === "INITIAL_SESSION")
+            ) {
+              void (async () => {
+                const {
+                  hydrateAccountFromRemote,
+                  hydrateCheckInFromRemote,
+                } = await import("@/lib/guest/repository");
+                await hydrateAccountFromRemote(session.user.id);
+                const hydrated = await hydrateCheckInFromRemote(
+                  session.user.id,
+                );
+                if (mounted) setGuestState(hydrated);
+              })();
+            }
           });
         }
       }
@@ -126,7 +145,11 @@ export function AppProvider({
       .subscribe();
 
     void (async () => {
-      const { hydrateCheckInFromRemote } = await import("@/lib/guest/repository");
+      const {
+        hydrateAccountFromRemote,
+        hydrateCheckInFromRemote,
+      } = await import("@/lib/guest/repository");
+      await hydrateAccountFromRemote(user.id);
       const store = await hydrateCheckInFromRemote(user.id);
       setGuestState(store);
     })();

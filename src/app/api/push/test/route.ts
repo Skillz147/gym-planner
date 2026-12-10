@@ -39,13 +39,34 @@ export async function POST() {
     await sendWebPush(sub, {
       title: "Gym Planner test",
       body: "Notifications are working — see you at the gym.",
-      url: "/settings",
+      url: "/?tab=settings",
     });
     return NextResponse.json({ ok: true });
   } catch (e) {
     console.error("[push/test] send error", e);
+    const message = e instanceof Error ? e.message : "";
+    // Gone / expired subscription — tell the client to re-subscribe
+    if (
+      message.includes("410") ||
+      message.includes("404") ||
+      message.toLowerCase().includes("gone")
+    ) {
+      await supabase.from("push_subscriptions").delete().eq("id", sub.id);
+      return NextResponse.json(
+        {
+          error:
+            "This device’s push subscription expired. Enable notifications again, then retry.",
+          code: "subscription_expired",
+        },
+        { status: 410 },
+      );
+    }
     return NextResponse.json(
-      { error: "Couldn't send a test notification right now." },
+      {
+        error:
+          "Couldn't send a test notification. Check VAPID keys match the ones used when this device subscribed.",
+        code: "send_failed",
+      },
       { status: 500 },
     );
   }

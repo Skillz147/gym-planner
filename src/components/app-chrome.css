@@ -1,6 +1,7 @@
 /*
- * Gym Planner chrome — unique selectors only (gp-*).
- * Do not reuse Tailwind utilities like pb-safe / app-tabbar here.
+ * Gym Planner chrome — unique gp-* only.
+ * Mobile: fixed bottom tab bar.
+ * Desktop (md+): side nav + wider stage + mobile-first notice.
  */
 
 .gp-header {
@@ -9,7 +10,8 @@
   flex-shrink: 0;
   border-bottom: 1px solid var(--border);
   background: var(--background);
-  padding-top: env(safe-area-inset-top, 0px);
+  padding-top: calc(constant(safe-area-inset-top) + 0.5rem);
+  padding-top: calc(env(safe-area-inset-top, 0px) + 0.5rem);
 }
 
 .gp-header__row {
@@ -30,7 +32,6 @@
   gap: 0.125rem;
 }
 
-/* Fixed to the real viewport bottom — not the app flex shell. */
 .gp-tabbar {
   position: fixed;
   left: 0;
@@ -40,35 +41,35 @@
   margin: 0;
   border-top: 1px solid var(--border);
   background: var(--background);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  /* Keep paint above iOS compositor quirks */
-  transform: translate3d(0, 0, 0);
 }
 
 .gp-tabbar__row {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  height: 3rem;
+  height: 4.25rem;
   width: 100%;
   max-width: 32rem;
   margin-inline: auto;
+  padding-top: 0.5rem;
+  padding-bottom: 0;
 }
 
 .gp-tabbar__btn {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 0.125rem;
+  justify-content: flex-end;
+  gap: 0.2rem;
   margin: 0;
   border: 0;
-  padding: 0;
+  padding: 0 0 0.15rem;
   background: transparent;
   color: var(--muted-foreground);
   font-size: 10px;
   font-weight: 500;
   line-height: 1;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .gp-tabbar__btn[data-active="true"] {
@@ -76,17 +77,322 @@
 }
 
 .gp-tabbar__icon {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.625rem;
+  height: 1.625rem;
   flex-shrink: 0;
 }
 
-/* Scroll area clears the fixed tab bar (3rem row + home indicator). */
 .gp-main--with-tabbar {
-  padding-bottom: calc(3rem + env(safe-area-inset-bottom, 0px) + 0.75rem);
+  padding-bottom: 5.25rem;
 }
 
-/* FAB / prompts sit just above the fixed tab bar. */
 .gp-float-above-tabbar {
-  bottom: calc(3rem + env(safe-area-inset-bottom, 0px) + 0.75rem);
+  bottom: 5.25rem;
+  right: 1rem;
+}
+
+.gp-desktop-notice {
+  display: none;
+}
+
+/* —— Desktop —— */
+@media (min-width: 768px) {
+  .gp-home-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  .gp-desktop-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.85rem;
+    flex-shrink: 0;
+    margin: 0;
+    padding: 0.85rem 1.5rem;
+    border: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--primary) 28%, var(--border));
+    border-radius: 0;
+    background: color-mix(in srgb, var(--primary) 10%, var(--background));
+  }
+
+  .gp-desktop-notice__icon {
+    width: 1.35rem;
+    height: 1.35rem;
+    flex-shrink: 0;
+    margin-top: 0.1rem;
+    color: var(--primary);
+  }
+
+  .gp-desktop-notice__title {
+    margin: 0;
+    font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: var(--foreground);
+  }
+
+  .gp-desktop-notice__body {
+    margin: 0.2rem 0 0;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--muted-foreground);
+  }
+
+  .gp-header {
+    padding-top: 0;
+  }
+
+  .gp-header__row {
+    max-width: none;
+    height: 3.75rem;
+    padding-inline: 1.5rem;
+  }
+
+  /* Side nav instead of phone bottom bar */
+  .gp-tabbar {
+    position: static;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    z-index: 1;
+    width: 15rem;
+    flex-shrink: 0;
+    border-top: 0;
+    border-right: 1px solid var(--border);
+    background: color-mix(in srgb, var(--card) 80%, var(--background));
+  }
+
+  .gp-tabbar__row {
+    display: flex;
+    flex-direction: column;
+    grid-template-columns: none;
+    height: auto;
+    max-width: none;
+    margin: 0;
+    padding: 1rem 0.75rem;
+    gap: 0.35rem;
+  }
+
+  .gp-tabbar__btn {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.7rem 0.85rem;
+    border-radius: 0.85rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .gp-tabbar__btn[data-active="true"] {
+    background: color-mix(in srgb, var(--primary) 16%, transparent);
+  }
+
+  .gp-tabbar__icon {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .gp-main--with-tabbar {
+    padding-bottom: 1.5rem;
+  }
+
+  .gp-float-above-tabbar {
+    bottom: 1.5rem;
+    right: 1.5rem;
+  }
+
+  .gp-desktop-shell {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: row;
+    overflow: hidden;
+    width: 100%;
+  }
+
+  .gp-desktop-stage {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .gp-page {
+    width: 100%;
+    max-width: none;
+  }
+
+  .gp-desk-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .gp-desk-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .gp-desk-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(18rem, 0.8fr);
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  .gp-desk-session-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .gp-desk-session-list > li {
+    min-width: 0;
+  }
+
+  .gp-desk-gym-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+}
+
+@media (min-width: 1100px) {
+  .gp-desk-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .gp-desk-session-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .gp-desktop-shell,
+  .gp-desktop-stage {
+    display: contents;
+  }
+}
+
+/* Compact confirm / prompt dialog */
+.gp-dialog-panel {
+  position: absolute;
+  inset-inline: 0.75rem;
+  bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+  z-index: 20;
+  width: auto;
+  max-width: 26rem;
+  margin-inline: auto;
+  padding: 1.25rem;
+  border-radius: 1.5rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: 0 -18px 50px rgba(0, 0, 0, 0.55);
+}
+
+@media (min-width: 768px) {
+  .gp-dialog-panel {
+    position: relative;
+    inset: auto;
+    bottom: auto;
+    width: min(26rem, calc(100vw - 3rem));
+    max-width: 26rem;
+    margin-inline: 0;
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.6);
+  }
+}
+
+/* Sheets: phone bottom-sheet → wide centered desktop panel */
+.gp-sheet-root {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  width: 100%;
+}
+
+.gp-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  border: 0;
+  background: rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+}
+
+.gp-sheet-panel {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  width: 100%;
+  max-height: min(90dvh, 100%);
+  flex-direction: column;
+  border-radius: 1.75rem 1.75rem 0 0;
+  background: var(--card);
+  box-shadow: 0 -18px 50px rgba(0, 0, 0, 0.55);
+}
+
+@media (min-width: 768px) {
+  .gp-sheet-root {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+  }
+
+  .gp-sheet-panel {
+    position: relative;
+    inset: auto;
+    bottom: auto;
+    width: min(72rem, calc(100vw - 3rem));
+    max-height: min(88dvh, 54rem);
+    border-radius: 1.5rem;
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.6);
+  }
+
+  .gp-sheet-body {
+    overflow: auto;
+  }
+
+  .gp-diet-days {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .gp-diet-days > li .gp-diet-day-toggle {
+    pointer-events: none;
+  }
+
+  .gp-diet-days > li .gp-diet-chevron {
+    display: none;
+  }
+
+  .gp-trophy-catalog {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .gp-trophy-catalog > li > button {
+    height: 100%;
+  }
+}
+
+@media (min-width: 1100px) {
+  .gp-diet-days {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .gp-trophy-catalog {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }

@@ -73,7 +73,7 @@ export function BuddyIntro({
   }
 
   return (
-    <div className="fixed inset-0 z-50 mx-auto w-full max-w-lg">
+    <div className="gp-sheet-root">
       <div className="absolute inset-0 overflow-hidden">
         <Image
           src={gymHeroImage.src}
@@ -98,7 +98,7 @@ export function BuddyIntro({
         </span>
       </header>
 
-      <section className="absolute inset-x-0 bottom-0 z-20 flex max-h-[min(88dvh,100%)] w-full flex-col rounded-t-[1.75rem] bg-card shadow-[0_-18px_50px_rgba(0,0,0,0.55)]">
+      <section className="gp-sheet-panel">
         <div className="mx-auto mt-2.5 h-1 w-12 shrink-0 rounded-full bg-muted-foreground/30" aria-hidden />
 
         <div className="min-h-0 w-full overflow-y-auto overscroll-contain px-5 pb-3 pt-3">

@@ -80,7 +80,7 @@ export function ScheduleView({
   const next = upcoming[0] ?? null;
 
   return (
-    <div className="space-y-5 px-4 py-6">
+    <div className="gp-page space-y-5 px-4 py-6 md:px-8 md:py-8">
       <div>
         <h2 className="font-display text-2xl font-bold tracking-tight">Schedule</h2>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -113,8 +113,8 @@ export function ScheduleView({
         </button>
       )}
 
-      {groups.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-border px-4 py-10 text-center">
+      {upcoming.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-border px-4 py-10 text-center md:py-16">
           <CalendarDays className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden />
           <p className="mt-3 font-display text-lg font-semibold">No sessions yet</p>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -122,72 +122,43 @@ export function ScheduleView({
           </p>
         </div>
       ) : (
-        <div className="space-y-5">
-          {groups.map((group) => (
-            <section key={group.heading} className="space-y-2">
-              <h3 className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                {group.heading}
-              </h3>
-              <ul className="space-y-2">
-                {group.rows.map(({ session, workout }) => {
-                  const liftCount = workout?.exercises.length ?? 0;
-                  const preview =
-                    workout?.lifts.slice(0, 3).join(" · ") ||
-                    `${session.duration_minutes} min`;
-                  const more =
-                    (workout?.lifts.length ?? 0) > 3
-                      ? ` +${(workout?.lifts.length ?? 0) - 3}`
-                      : "";
-                  return (
+        <>
+          <div className="space-y-5 md:hidden">
+            {groups.map((group) => (
+              <section key={group.heading} className="space-y-2">
+                <h3 className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  {group.heading}
+                </h3>
+                <ul className="space-y-2">
+                  {group.rows.map(({ session, workout }) => (
                     <li key={session.id}>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedId(session.id)}
-                        className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card px-3 py-3 text-left transition-colors hover:bg-muted/40 active:scale-[0.99]"
-                      >
-                        <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-muted/70 text-center">
-                          <span className="text-[10px] font-semibold uppercase text-muted-foreground">
-                            {formatInTimezone(session.scheduled_at, tz, "EEE")}
-                          </span>
-                          <span className="font-display text-lg font-bold leading-none">
-                            {formatInTimezone(session.scheduled_at, tz, "d")}
-                          </span>
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-display text-base font-semibold tracking-tight">
-                            {workout?.title ?? "Training"}
-                          </p>
-                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                            {preview}
-                            {more}
-                          </p>
-                          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-                            <span className="inline-flex items-center gap-1">
-                              <Clock3 className="h-3 w-3" aria-hidden />
-                              {formatInTimezone(session.scheduled_at, tz, "h:mm a")}
-                            </span>
-                            <span className="inline-flex items-center gap-1">
-                              <Timer className="h-3 w-3" aria-hidden />
-                              {session.duration_minutes} min
-                            </span>
-                            <span className="inline-flex items-center gap-1">
-                              <Dumbbell className="h-3 w-3" aria-hidden />
-                              {liftCount} lift{liftCount === 1 ? "" : "s"}
-                            </span>
-                          </div>
-                        </div>
-                        <ChevronRight
-                          className="h-4 w-4 shrink-0 text-muted-foreground"
-                          aria-hidden
-                        />
-                      </button>
+                      <SessionCard
+                        session={session}
+                        workout={workout}
+                        tz={tz}
+                        onOpen={() => setSelectedId(session.id)}
+                      />
                     </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))}
-        </div>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+
+          <ul className="hidden gap-3 md:grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {upcoming.map(({ session, workout }) => (
+              <li key={session.id}>
+                <SessionCard
+                  session={session}
+                  workout={workout}
+                  tz={tz}
+                  onOpen={() => setSelectedId(session.id)}
+                  heading={dayHeading(session.scheduled_at, tz, todayKey)}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
       )}
 
       <SessionDetailSheet
@@ -209,6 +180,74 @@ export function ScheduleView({
         }
       />
     </div>
+  );
+}
+
+function SessionCard({
+  session,
+  workout,
+  tz,
+  onOpen,
+  heading,
+}: {
+  session: GuestStore["sessions"][number];
+  workout: SessionWorkout | null;
+  tz: string;
+  onOpen: () => void;
+  heading?: string;
+}) {
+  const liftCount = workout?.exercises.length ?? 0;
+  const preview =
+    workout?.lifts.slice(0, 3).join(" · ") || `${session.duration_minutes} min`;
+  const more =
+    (workout?.lifts.length ?? 0) > 3
+      ? ` +${(workout?.lifts.length ?? 0) - 3}`
+      : "";
+
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex h-full w-full items-center gap-3 rounded-2xl border border-border bg-card px-3 py-3 text-left transition-colors hover:bg-muted/40 active:scale-[0.99] md:px-4 md:py-4"
+    >
+      <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-muted/70 text-center">
+        <span className="text-[10px] font-semibold uppercase text-muted-foreground">
+          {formatInTimezone(session.scheduled_at, tz, "EEE")}
+        </span>
+        <span className="font-display text-lg font-bold leading-none">
+          {formatInTimezone(session.scheduled_at, tz, "d")}
+        </span>
+      </div>
+      <div className="min-w-0 flex-1">
+        {heading ? (
+          <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
+            {heading}
+          </p>
+        ) : null}
+        <p className="truncate font-display text-base font-semibold tracking-tight">
+          {workout?.title ?? "Training"}
+        </p>
+        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+          {preview}
+          {more}
+        </p>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+          <span className="inline-flex items-center gap-1">
+            <Clock3 className="h-3 w-3" aria-hidden />
+            {formatInTimezone(session.scheduled_at, tz, "h:mm a")}
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <Timer className="h-3 w-3" aria-hidden />
+            {session.duration_minutes} min
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <Dumbbell className="h-3 w-3" aria-hidden />
+            {liftCount} lift{liftCount === 1 ? "" : "s"}
+          </span>
+        </div>
+      </div>
+      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+    </button>
   );
 }
 
@@ -243,14 +282,14 @@ function SessionDetailSheet({
     });
 
   return (
-    <div className="fixed inset-0 z-50 mx-auto w-full max-w-lg">
+    <div className="gp-sheet-root">
       <button
         type="button"
-        className="absolute inset-0 bg-black/50"
+        className="gp-sheet-backdrop"
         aria-label="Close"
         onClick={onClose}
       />
-      <section className="absolute inset-x-0 bottom-0 z-20 flex max-h-[min(88dvh,100%)] w-full flex-col rounded-t-[1.75rem] bg-card shadow-[0_-18px_50px_rgba(0,0,0,0.55)]">
+      <section className="gp-sheet-panel">
         <div className="flex items-start justify-between gap-3 px-5 pb-2 pt-4">
           <div className="min-w-0">
             <p className="font-display text-xl font-bold tracking-tight">

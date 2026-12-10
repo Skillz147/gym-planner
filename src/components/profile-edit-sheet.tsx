@@ -135,14 +135,14 @@ export function ProfileEditSheet({
   }
 
   return (
-    <div className="fixed inset-0 z-50 mx-auto w-full max-w-lg">
+    <div className="gp-sheet-root">
       <button
         type="button"
-        className="absolute inset-0 bg-black/50"
+        className="gp-sheet-backdrop"
         aria-label="Close"
         onClick={onClose}
       />
-      <section className="absolute inset-x-0 bottom-0 z-20 flex max-h-[min(88dvh,100%)] w-full flex-col rounded-t-[1.75rem] bg-card shadow-[0_-18px_50px_rgba(0,0,0,0.55)]">
+      <section className="gp-sheet-panel">
         <div className="flex items-center justify-between px-5 pb-2 pt-4">
           <div>
             <p className="font-display text-xl font-bold tracking-tight">
