@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { AppViewport } from "@/components/app-viewport";
 import { AppProvider } from "@/components/providers/app-provider";
 import { JsonLd } from "@/components/seo/json-ld";
 import { ThemeScript } from "@/components/theme-script";
@@ -127,6 +128,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${geistSans.variable} ${geistMono.variable} ${barlowCondensed.variable} h-full`}
     >
       <body className="app-shell bg-background text-foreground font-sans antialiased">
+        <AppViewport />
         <JsonLd />
         <ThemeScript />
         <AppProvider flags={flags}>

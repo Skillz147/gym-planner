@@ -83,21 +83,17 @@ select {
   animation: step-in 0.35s ease-out;
 }
 /*
- * App chrome — rewritten clean.
- *
- * Layout:
- *   body.app-shell  → fixed full screen flex column
- *   .app-header     → top safe-area + 48px row
- *   scroll content  → flex-1
- *   .app-tabbar     → 48px row + bottom safe-area
- *
- * Safe-area is applied ONLY on header/tabbar. No floors, no double padding.
+ * App chrome.
+ * --app-height / --app-top come from AppViewport (visualViewport), because
+ * iOS 100dvh + position:fixed; inset:0 leave a dead strip under the tab bar.
  */
 :root {
   --sat: env(safe-area-inset-top, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
   --sal: env(safe-area-inset-left, 0px);
   --sar: env(safe-area-inset-right, 0px);
+  --app-height: 100dvh;
+  --app-top: 0px;
 }
 
 html {
@@ -106,7 +102,10 @@ html {
 
 @utility app-shell {
   position: fixed;
-  inset: 0;
+  top: var(--app-top);
+  left: 0;
+  right: 0;
+  height: var(--app-height);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -132,7 +131,6 @@ html {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Buddy FAB + bottom prompts sit above the 48px tab row + home indicator. */
 @utility bottom-above-tabbar {
   bottom: calc(3rem + env(safe-area-inset-bottom, 0px) + 0.75rem);
 }
