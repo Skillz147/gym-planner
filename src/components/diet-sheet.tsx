@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronUp, UtensilsCrossed } from "lucide-react";
-import { countryLabel } from "@/lib/countries";
 import { ensureWeeklyDiet } from "@/lib/guest/repository";
 import { goalLabel } from "@/lib/plan-generator";
 import type { GuestDietPlan, GuestProfile } from "@/lib/guest/types";
@@ -57,7 +56,6 @@ export function DietSheet({
 
   if (!open) return null;
 
-  const country = countryLabel(profile.country_code);
   const goal = profile.goal ? goalLabel(profile.goal) : "General fitness";
 
   return (
