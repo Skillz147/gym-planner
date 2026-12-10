@@ -4,9 +4,9 @@ import type { LucideIcon } from "lucide-react";
 import {
   Calendar,
   ClipboardList,
+  Dumbbell,
   Home,
   UserRound,
-  Wrench,
 } from "lucide-react";
 
 export type AppTabId =
@@ -20,7 +20,7 @@ const TABS: { id: AppTabId; label: string; Icon: LucideIcon }[] = [
   { id: "home", label: "Home", Icon: Home },
   { id: "schedule", label: "Schedule", Icon: Calendar },
   { id: "log", label: "Log", Icon: ClipboardList },
-  { id: "equipment", label: "Gears", Icon: Wrench },
+  { id: "equipment", label: "Gears", Icon: Dumbbell },
   { id: "settings", label: "Profile", Icon: UserRound },
 ];
 
