@@ -36,6 +36,17 @@ export async function migrateGuestToSupabase(
     })
     .eq("id", userId);
 
+  await supabase
+    .from("profiles")
+    .update({
+      equipment_access: p.equipment_access ?? null,
+      injury_areas: p.injury_areas ?? [],
+      focus_areas: p.focus_areas ?? [],
+      preferred_split: p.preferred_split ?? "auto",
+      training_days: p.training_days ?? [],
+    })
+    .eq("id", userId);
+
   if (p.onboarding_completed_at) {
     await instantiatePlanFromTemplate(supabase, userId, p);
   }

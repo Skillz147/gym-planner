@@ -30,6 +30,31 @@ import type {
   Units,
 } from "@/types/database";
 import { cn } from "@/lib/utils";
+import { ChipGroup, WEEKDAY_OPTIONS } from "./ui/chip-group";
+import { pickTrainingWeekdays } from "@/lib/auto-schedule";
+import { formatTime12h } from "@/lib/timezone";
+import {
+  EQUIPMENT_ACCESS,
+  EQUIPMENT_ACCESS_LABELS,
+  FOCUS_AREAS,
+  FOCUS_LABELS,
+  INJURY_AREAS,
+  INJURY_LABELS,
+  SPLITS,
+  SPLIT_LABELS,
+  type EquipmentAccess,
+  type FocusArea,
+  type InjuryArea,
+  type SplitPreference,
+} from "@/lib/training/types";
+import type { ExperienceLevel } from "@/types/database";
+
+const LEVELS: { value: ExperienceLevel; label: string }[] = [
+  { value: "beginner", label: "Beginner" },
+  { value: "intermediate", label: "Intermediate" },
+  { value: "advanced", label: "Advanced" },
+];
+const TIMES = ["06:00", "07:00", "12:00", "17:00", "18:00", "19:00", "20:00"];
 
 const GOALS: Goal[] = [
   "general_fitness",
@@ -67,6 +92,14 @@ export function ProfileEditSheet({
   const [ageInput, setAgeInput] = useState("");
   const [sex, setSex] = useState<BiologicalSex | "">("");
   const [injuries, setInjuries] = useState("");
+  const [level, setLevel] = useState<ExperienceLevel>(profile.experience_level ?? "beginner");
+  const [trainingDays, setTrainingDays] = useState<number[]>([]);
+  const [sessionLength, setSessionLength] = useState(profile.session_length_minutes ?? 45);
+  const [equipment, setEquipment] = useState<EquipmentAccess>("full_gym");
+  const [split, setSplit] = useState<SplitPreference>("auto");
+  const [focus, setFocus] = useState<FocusArea[]>([]);
+  const [injuryAreas, setInjuryAreas] = useState<InjuryArea[]>([]);
+  const [trainTime, setTrainTime] = useState("18:00");
 
   useEffect(() => {
     if (!open) return;
@@ -94,6 +127,21 @@ export function ProfileEditSheet({
     setAgeInput(profile.age_years != null ? String(profile.age_years) : "");
     setSex(profile.sex ?? "");
     setInjuries(profile.injuries_limitations ?? "");
+    setLevel(profile.experience_level ?? "beginner");
+    setTrainingDays(
+      profile.training_days?.length
+        ? profile.training_days
+        : pickTrainingWeekdays(profile.days_per_week ?? 3),
+    );
+    setSessionLength(profile.session_length_minutes ?? 45);
+    setEquipment(
+      profile.equipment_access ??
+        (profile.training_location === "home" ? "dumbbells" : "full_gym"),
+    );
+    setSplit(profile.preferred_split ?? "auto");
+    setFocus(profile.focus_areas ?? []);
+    setInjuryAreas(profile.injury_areas ?? []);
+    setTrainTime(profile.preferred_training_times?.[0] ?? "18:00");
   }, [open, profile, buddyProfile]);
 
   if (!open) return null;
@@ -121,6 +169,14 @@ export function ProfileEditSheet({
         goal,
         days_per_week: daysPerWeek,
         training_location: location,
+        experience_level: level,
+        training_days: trainingDays,
+        session_length_minutes: sessionLength,
+        equipment_access: equipment,
+        preferred_split: split,
+        focus_areas: focus,
+        injury_areas: injuryAreas,
+        preferred_training_times: [trainTime],
         height_cm: nextHeight,
         weight_kg: nextWeight,
         age_years: clampAge(ageInput === "" ? null : Number(ageInput)),
@@ -142,7 +198,7 @@ export function ProfileEditSheet({
           icon={UserRound}
           eyebrow="Athlete"
           title="Update profile"
-          subtitle="Country, purpose, and body — changes rebuild your plan."
+          subtitle="How you train, what you have, and your body — your trainer re-plans around it."
           onClose={onClose}
         />
 
@@ -201,6 +257,15 @@ export function ProfileEditSheet({
             </p>
           </div>
 
+          <ChipGroup
+            label="Experience"
+            columns={3}
+            multiple={false}
+            options={LEVELS}
+            value={[level]}
+            onChange={(v) => setLevel(v[0] ?? level)}
+          />
+
           <div>
             <p className="text-sm">Days / week · {daysPerWeek}</p>
             <input
@@ -208,29 +273,78 @@ export function ProfileEditSheet({
               min={2}
               max={6}
               value={daysPerWeek}
-              onChange={(e) => setDaysPerWeek(Number(e.target.value))}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                setDaysPerWeek(n);
+                setTrainingDays(pickTrainingWeekdays(n));
+              }}
               className="mt-2 w-full accent-primary"
             />
           </div>
 
-          <div className="flex gap-2">
-            {(["gym", "home"] as const).map((loc) => (
-              <button
-                key={loc}
-                type="button"
-                disabled={pending}
-                onClick={() => setLocation(loc)}
-                className={cn(
-                  "flex-1 rounded-xl py-2 text-xs font-semibold capitalize",
-                  location === loc
-                    ? "bg-primary text-primary-foreground"
-                    : "border border-border bg-background text-muted-foreground",
-                )}
-              >
-                {loc}
-              </button>
-            ))}
+          <ChipGroup
+            label="Training days"
+            columns={7}
+            options={WEEKDAY_OPTIONS.map((d) => ({ value: d.value, label: d.label.slice(0, 2) }))}
+            value={trainingDays}
+            onChange={(next) => {
+              if (!next.length) return;
+              setTrainingDays(next);
+              setDaysPerWeek(Math.max(2, Math.min(6, next.length)));
+            }}
+          />
+
+          <ChipGroup
+            label="Usual time"
+            columns={4}
+            multiple={false}
+            options={TIMES.map((t) => ({ value: t, label: formatTime12h(t) }))}
+            value={[trainTime]}
+            onChange={(v) => setTrainTime(v[0] ?? trainTime)}
+          />
+
+          <div>
+            <p className="text-sm">Session length · {sessionLength} min</p>
+            <input
+              type="range"
+              min={20}
+              max={90}
+              step={5}
+              value={sessionLength}
+              onChange={(e) => setSessionLength(Number(e.target.value))}
+              className="mt-2 w-full accent-primary"
+            />
           </div>
+
+          <ChipGroup
+            label="Equipment"
+            columns={2}
+            multiple={false}
+            options={EQUIPMENT_ACCESS.map((v) => ({ value: v, label: EQUIPMENT_ACCESS_LABELS[v].label }))}
+            value={[equipment]}
+            onChange={(v) => {
+              const next = v[0] ?? equipment;
+              setEquipment(next);
+              setLocation(next === "full_gym" || next === "basic_gym" ? "gym" : "home");
+            }}
+          />
+
+          <ChipGroup
+            label="Split"
+            columns={2}
+            multiple={false}
+            options={SPLITS.map((v) => ({ value: v, label: SPLIT_LABELS[v] }))}
+            value={[split]}
+            onChange={(v) => setSplit(v[0] ?? split)}
+          />
+
+          <ChipGroup
+            label="Focus areas (up to 2)"
+            options={FOCUS_AREAS.map((v) => ({ value: v, label: FOCUS_LABELS[v] }))}
+            value={focus}
+            max={2}
+            onChange={setFocus}
+          />
 
           <div className="flex gap-2">
             {(["metric", "imperial"] as const).map((u) => (
@@ -337,8 +451,15 @@ export function ProfileEditSheet({
             </label>
           </div>
 
+          <ChipGroup
+            label="Go easy on"
+            options={INJURY_AREAS.map((v) => ({ value: v, label: INJURY_LABELS[v] }))}
+            value={injuryAreas}
+            onChange={setInjuryAreas}
+          />
+
           <label className="block text-sm">
-            Injuries / limits
+            Other notes
             <textarea
               rows={3}
               className="mt-1 w-full resize-none rounded-2xl border border-border bg-background px-3 py-2 text-base"

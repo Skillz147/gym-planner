@@ -115,27 +115,11 @@ export function computeJourneyAdaptation(
   profile: GuestProfile,
 ): JourneyAdaptation {
   const level = profile.experience_level ?? "beginner";
-  let setBonus = 0;
-  let repsBonus = 0;
-  let daysBonus = 0;
-
-  if (journey.phase === "building" || journey.phase === "ready_to_level") {
-    setBonus = 1;
-  }
-  if (journey.strongSetRate >= 35) repsBonus = 1;
-  if (journey.strongSetRate >= 55) repsBonus = 2;
-  if (
-    (journey.phase === "building" || journey.phase === "ready_to_level") &&
-    journey.checkInStreak >= 7 &&
-    (profile.days_per_week ?? 3) < 5
-  ) {
-    daysBonus = 1;
-  }
-  if (journey.phase === "getting_started") {
-    setBonus = 0;
-    repsBonus = 0;
-    daysBonus = 0;
-  }
+  // Overload now comes from the progression engine (per-lift targets from logs),
+  // so the journey no longer pads sets/reps/days on top of the program.
+  const setBonus = 0;
+  const repsBonus = 0;
+  const daysBonus = 0;
 
   const fingerprint = `${level}|${journey.phase}|s${setBonus}|r${repsBonus}|d${daysBonus}`;
   return {
@@ -363,13 +347,6 @@ export function buildTrainingJourney(input: {
   draft.signals.set_bonus = adapt.setBonus;
   draft.signals.reps_bonus = adapt.repsBonus;
 
-  if (adapt.daysBonus > 0 || adapt.setBonus > 0) {
-    draft.coachLine =
-      draft.phase === "ready_to_level" && draft.nextLevel
-        ? draft.coachLine
-        : `Schedule densified to ${days}×/week · +${adapt.setBonus} sets · +${adapt.repsBonus} top reps.`;
-  }
-
   return draft;
 }
 
@@ -380,7 +357,7 @@ export function formatJourneyForBuddy(journey: TrainingJourney): string {
       phase_label: journey.phaseLabel,
       progress_pct: journey.progressPct,
       coach_line: journey.coachLine,
-      note: "Schedule and plan targets densify with phase (set_bonus/reps_bonus/effective_days). Prescribe from recent logs. Suggest level-up only when ready_to_level_up. Keep advice short.",
+      note: "Per-lift targets come from CONTEXT.training (progression engine). Suggest level-up only when ready_to_level_up. Keep advice short.",
     },
     null,
     2,

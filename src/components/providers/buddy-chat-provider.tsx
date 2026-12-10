@@ -1,6 +1,7 @@
 "use client";
 
 import { computeNutritionTargets } from "@/lib/nutrition/targets";
+import { trainingContextForBuddy } from "@/lib/training/buddy-context";
 import { dietInputsFromStore } from "@/lib/guest/repository";
 import {
   createContext,
@@ -199,37 +200,40 @@ export function BuddyChatProvider({ children }: { children: React.ReactNode }) {
         })),
       };
 
-      const guestContext =
-        !flags.supabase || !user
-          ? JSON.stringify(
-              {
-                profile: guest.profile,
-                bodyMetrics: {
-                  height_cm: guest.profile.height_cm,
-                  weight_kg: guest.profile.weight_kg,
-                  age_years: guest.profile.age_years,
-                  sex: guest.profile.sex,
-                  injuries_limitations: guest.profile.injuries_limitations,
-                  units: guest.profile.units,
-                },
-                trainingJourney: JSON.parse(formatJourneyForBuddy(journey)),
-                buddyProfile: guest.buddyProfile,
-                ...localCountryDiet,
-                plan: guest.plan,
-                upcomingSessions: guest.sessions
-                  .filter((s) => s.status === "planned")
-                  .slice(0, 8),
-                recentWorkouts: guest.workouts.slice(-5),
-                exercises: guest.exercises.map((e) => ({
-                  id: e.id,
-                  name: e.name,
-                  equipment_tags: e.equipment_tags,
-                })),
-              },
-              null,
-              2,
-            )
-          : JSON.stringify(localCountryDiet, null, 2);
+      const training = trainingContextForBuddy(guest);
+      const overlay = {
+        ...localCountryDiet,
+        training,
+        buddyProfile: guest.buddyProfile,
+      };
+      const fullGuest = {
+        profile: guest.profile,
+        bodyMetrics: {
+          height_cm: guest.profile.height_cm,
+          weight_kg: guest.profile.weight_kg,
+          age_years: guest.profile.age_years,
+          sex: guest.profile.sex,
+          injuries_limitations: guest.profile.injuries_limitations,
+          units: guest.profile.units,
+        },
+        trainingJourney: JSON.parse(formatJourneyForBuddy(journey)),
+        ...overlay,
+        upcomingSessions: guest.sessions
+          .filter((s) => s.status === "planned" && new Date(s.scheduled_at) > new Date())
+          .slice(0, 6)
+          .map((s) => ({ at: s.scheduled_at, minutes: s.duration_minutes })),
+      };
+      const fit = (obj: Record<string, unknown>) => {
+        let text = JSON.stringify(obj);
+        if (text.length > 23_000 && obj.dietPlan) {
+          text = JSON.stringify({ ...obj, dietPlan: { title: guest.dietPlan?.title } });
+        }
+        if (text.length > 23_000) {
+          text = JSON.stringify({ ...obj, dietPlan: null, gyms: [] });
+        }
+        return text.slice(0, 23_500);
+      };
+      const guestContext = !flags.supabase || !user ? fit(fullGuest) : fit(overlay);
 
       const next = guest.sessions.find(
         (s) => s.status === "planned" && new Date(s.scheduled_at) > new Date(),

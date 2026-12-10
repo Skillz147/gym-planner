@@ -1,6 +1,6 @@
 /* Gym Planner service worker — offline shell + local scheduled notifications */
 
-const CACHE = "gym-planner-v6";
+const CACHE = "gym-planner-v7";
 const SHELL = [
   "/",
   "/manifest.webmanifest",
@@ -50,6 +50,17 @@ function clearTimersByPrefix(prefix) {
   }
 }
 
+/** Coach reminders can arrive by push and on-device timer with the same tag. */
+async function alreadyShown(tag) {
+  if (!String(tag).startsWith("coach-")) return false;
+  try {
+    const list = await self.registration.getNotifications({ tag });
+    return list.length > 0;
+  } catch {
+    return false;
+  }
+}
+
 function scheduleAt(id, whenMs, title, body, url) {
   const delay = whenMs - Date.now();
   if (delay <= 0 || delay > 7 * 24 * 60 * 60 * 1000) return;
@@ -59,6 +70,7 @@ function scheduleAt(id, whenMs, title, body, url) {
   }
   const t = setTimeout(async () => {
     scheduledTimers.delete(id);
+    if (await alreadyShown(id)) return;
     if (self.registration.showNotification) {
       await self.registration.showNotification(title, {
         body,
@@ -128,6 +140,13 @@ self.addEventListener("message", (event) => {
     }
   }
 
+  if (data.type === "SCHEDULE_COACH") {
+    // Personal coach reminders (workout focus, missed, rest-day, nutrition,
+    // hydration, weekly review). Ids match server push tags → no duplicates.
+    clearTimersByPrefix("coach-");
+    scheduleList(data.slots, "coach");
+  }
+
   if (data.type === "SCHEDULE_MEALS") {
     clearTimersByPrefix("meal-");
     scheduleList(data.meals, "meal");
@@ -156,13 +175,24 @@ self.addEventListener("push", (event) => {
   } catch {
     payload.body = event.data?.text() ?? "";
   }
+  const tag = payload.tag || "gym-push";
   event.waitUntil(
-    self.registration.showNotification(payload.title, {
-      body: payload.body,
-      tag: payload.tag || "gym-push",
-      renotify: true,
-      data: { url: payload.url ?? "/" },
-    }),
+    (async () => {
+      if (await alreadyShown(tag)) return;
+      if (String(tag).startsWith("coach-")) {
+        // The device timer already covered (or will cover) this one.
+        if (scheduledTimers.has(tag)) {
+          clearTimeout(scheduledTimers.get(tag));
+          scheduledTimers.delete(tag);
+        }
+      }
+      await self.registration.showNotification(payload.title, {
+        body: payload.body,
+        tag,
+        renotify: true,
+        data: { url: payload.url ?? "/" },
+      });
+    })(),
   );
 });
 

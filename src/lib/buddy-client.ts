@@ -135,37 +135,50 @@ export async function enableOnDeviceReminders(): Promise<void> {
       store.buddyProfile?.preferred_name?.trim() || store.profile.display_name;
     const snap = buildCheckInSnapshot(store.checkIn, store.profile.timezone);
 
+    const { buildCoachSlots } = await import("@/lib/coach-notifications");
+    const { coachNotifyInputFromStore, reminderPrefsFromStore } = await import(
+      "@/lib/coach-state"
+    );
+    const prefs = reminderPrefsFromStore(store);
+
+    // Legacy generic session timers are replaced by personal coach slots.
+    ready.active?.postMessage({ type: "SCHEDULE_LOCAL", sessions: [] });
+
     ready.active?.postMessage({
-      type: "SCHEDULE_LOCAL",
-      sessions: store.sessions.filter((s) => s.status === "planned"),
-      timezone: store.profile.timezone,
-      travel_minutes: store.profile.travel_minutes,
-      trainer_name: trainerName,
+      type: "SCHEDULE_COACH",
+      slots: buildCoachSlots({ ...coachNotifyInputFromStore(store), horizonDays: 3 }),
     });
 
     ready.active?.postMessage({
       type: "SCHEDULE_MEALS",
-      meals: buildMealReminderSlots({
-        dietPlan: store.dietPlan,
-        timezone: store.profile.timezone,
-        trainerName,
-        horizonDays: 3,
-      }),
+      meals: prefs.nutrition
+        ? buildMealReminderSlots({
+            dietPlan: store.dietPlan,
+            timezone: store.profile.timezone,
+            trainerName,
+            horizonDays: 3,
+          })
+        : [],
     });
 
-    ready.active?.postMessage({
-      type: "SCHEDULE_GROWTH",
-      nudges: buildGrowthReminderSlots({
-        timezone: store.profile.timezone,
-        trainerName,
-        preferredName,
-        checkedToday: snap.checkedToday,
-        streakActive: snap.streakActive,
-        streak: snap.streak,
-        consecutive: snap.consecutive,
-        horizonDays: 2,
-      }),
-    });
+    const growth = prefs.check_in
+      ? buildGrowthReminderSlots({
+          timezone: store.profile.timezone,
+          trainerName,
+          preferredName,
+          checkedToday: snap.checkedToday,
+          streakActive: snap.streakActive,
+          streak: snap.streak,
+          consecutive: snap.consecutive,
+          horizonDays: 2,
+        }).filter(
+          // The morning briefing + nutrition nudges already cover these.
+          (n) =>
+            !(n.kind === "morning_focus" && prefs.workout) &&
+            !(n.kind === "midday_log" && prefs.nutrition),
+        )
+      : [];
+    ready.active?.postMessage({ type: "SCHEDULE_GROWTH", nudges: growth });
 
     await syncBuddyNudgesToServiceWorker();
   } catch {
@@ -231,14 +244,68 @@ export async function applyBuddyActions(
 
     if (action.type === "update_training") {
       const { updateTrainingPurpose } = await import("@/lib/guest/repository");
+      const { INJURY_AREAS, FOCUS_AREAS } = await import("@/lib/training/types");
       await updateTrainingPurpose({
         goal: action.goal,
         days_per_week: action.days_per_week,
         experience_level: action.experience_level,
-        training_location: action.training_location,
-        session_length_minutes: action.session_length_minutes,
+        training_location:
+          action.training_location ??
+          (action.equipment_access
+            ? action.equipment_access === "full_gym" || action.equipment_access === "basic_gym"
+              ? "gym"
+              : "home"
+            : undefined),
+        session_length_minutes: action.session_length_minutes
+          ? Math.min(120, Math.max(20, Math.round(action.session_length_minutes)))
+          : undefined,
+        training_days: action.training_days
+          ?.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+          .slice(0, 6),
+        equipment_access: action.equipment_access,
+        injury_areas: action.injury_areas?.filter((a): a is (typeof INJURY_AREAS)[number] =>
+          (INJURY_AREAS as readonly string[]).includes(a),
+        ),
+        focus_areas: action.focus_areas
+          ?.filter((a): a is (typeof FOCUS_AREAS)[number] =>
+            (FOCUS_AREAS as readonly string[]).includes(a),
+          )
+          .slice(0, 2),
+        preferred_split: action.preferred_split,
       });
-      notes.push("Updated training purpose — plan & schedule rebuilt.");
+      const { requestTrainingPlan } = await import("@/lib/training/client");
+      await requestTrainingPlan();
+      notes.push("Updated your training setup — program & schedule re-planned.");
+      needsRefresh = true;
+      continue;
+    }
+
+    if (action.type === "regenerate_program") {
+      const { requestTrainingPlan } = await import("@/lib/training/client");
+      const next = await requestTrainingPlan({ request: action.request, fresh: true });
+      notes.push(
+        next ? "Built you a fresh program — check Schedule." : "Couldn't re-plan right now — try again shortly.",
+      );
+      needsRefresh = Boolean(next);
+      continue;
+    }
+
+    if (action.type === "swap_exercise") {
+      const { swapPlanExercise } = await import("@/lib/guest/repository");
+      const res = await swapPlanExercise(action.from, action.to);
+      notes.push(
+        res.to
+          ? `Swapped ${res.from} → ${res.to}.`
+          : `Couldn't find a safe swap for ${action.from}.`,
+      );
+      needsRefresh = Boolean(res.to);
+      continue;
+    }
+
+    if (action.type === "deload_week") {
+      const { startDeloadWeek } = await import("@/lib/guest/repository");
+      await startDeloadWeek(Math.min(10, Math.max(3, action.days ?? 7)));
+      notes.push("Lighter week on — targets eased for recovery.");
       needsRefresh = true;
       continue;
     }
@@ -337,7 +404,19 @@ export const TRAINER_QUICK_PROMPTS = [
     id: "today",
     label: "Train me today",
     prompt:
-      "Coach today's session from my plan — short warmup, main work with sets/reps/rest. Keep it tight.",
+      "Coach today's session from my program — the warm-up, then each lift with my target weight × reps and why. Keep it tight.",
+  },
+  {
+    id: "review",
+    label: "How am I doing?",
+    prompt:
+      "Review my last sessions and adherence. What's going well, what's stalling, and what should I change next? Short.",
+  },
+  {
+    id: "swap",
+    label: "Swap an exercise",
+    prompt:
+      "I want to swap an exercise in my program. Ask which one and why if I haven't said, then swap_exercise and confirm.",
   },
   {
     id: "diet",

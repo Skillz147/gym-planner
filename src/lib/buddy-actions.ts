@@ -48,6 +48,27 @@ export type BuddyAction =
       experience_level?: "beginner" | "intermediate" | "advanced";
       training_location?: "gym" | "home";
       session_length_minutes?: number;
+      training_days?: number[];
+      equipment_access?: "full_gym" | "basic_gym" | "dumbbells" | "bodyweight";
+      injury_areas?: string[];
+      focus_areas?: string[];
+      preferred_split?: "auto" | "full_body" | "upper_lower" | "push_pull_legs" | "body_part";
+    }
+  | {
+      type: "regenerate_program";
+      /** What they want, e.g. "more glutes, 40 min max, no barbell squats". */
+      request?: string;
+    }
+  | {
+      type: "swap_exercise";
+      /** Exercise name (or id) currently in the program. */
+      from: string;
+      /** Optional preferred replacement. */
+      to?: string;
+    }
+  | {
+      type: "deload_week";
+      days?: number;
     };
 
 export const BUDDY_ACTIONS_START = "<<<BUDDY_ACTIONS";
@@ -110,8 +131,22 @@ function isBuddyAction(v: unknown): v is BuddyAction {
       o.days_per_week !== undefined ||
       o.experience_level !== undefined ||
       o.training_location !== undefined ||
-      o.session_length_minutes !== undefined
+      o.session_length_minutes !== undefined ||
+      Array.isArray(o.training_days) ||
+      o.equipment_access !== undefined ||
+      Array.isArray(o.injury_areas) ||
+      Array.isArray(o.focus_areas) ||
+      o.preferred_split !== undefined
     );
+  }
+  if (o.type === "regenerate_program") {
+    return o.request === undefined || typeof o.request === "string";
+  }
+  if (o.type === "swap_exercise") {
+    return typeof o.from === "string" && (o.to === undefined || typeof o.to === "string");
+  }
+  if (o.type === "deload_week") {
+    return o.days === undefined || typeof o.days === "number";
   }
   return false;
 }
@@ -152,7 +187,10 @@ ${BUDDY_ACTIONS_START}
   {"type":"session_reminder","minutes_before":45,"title":"optional","body":"optional"},
   {"type":"regenerate_diet","request":"more beans, no fish on weekdays","preferences":["no_pork"]},
   {"type":"set_diet_plan","title":"Lean week","goal_note":"Fat loss · local foods","days":[{"label":"Day 1","meals":[{"name":"Breakfast","items":["Eggs","Oats"]}]}],"shopping_notes":["Eggs","Beans"]},
-  {"type":"update_training","goal":"muscle","days_per_week":4}
+  {"type":"update_training","goal":"muscle","days_per_week":4,"training_days":[1,2,4,5],"equipment_access":"dumbbells","injury_areas":["knee"],"focus_areas":["glutes"],"preferred_split":"upper_lower"},
+  {"type":"regenerate_program","request":"40 min max, more glutes, no barbell squats"},
+  {"type":"swap_exercise","from":"Barbell Back Squat","to":"Leg Press"},
+  {"type":"deload_week","days":7}
 ]
 ${BUDDY_ACTIONS_END}
 
@@ -164,7 +202,9 @@ Rules for actions:
 - Use session_reminder relative to their next planned session
 - Use regenerate_diet when they ask for a diet / meal plan, a new week, meal swaps, or a food preference change — the app plans a full macro-checked week from local foods (CONTEXT.country) and their targets. Put their wishes in "request"; set "preferences" only when they state a lasting rule (vegetarian, no_pork, no_dairy, budget) — it replaces the saved list.
 - Use set_diet_plan only when they dictate exact meals themselves — foods MUST match CONTEXT.country. 7 days labelled Monday–Sunday, Breakfast/Lunch/Dinner/Snack, items with portions (e.g. "Rice — 1½ cups").
-- Use update_training when they ask to change training purpose/goal/days/location — app rebuilds plan + schedule. Confirm briefly in the human message.
+- Use update_training when they change a lasting setting (goal, level, days/which weekdays, session length, equipment, injuries, focus areas, split) — the app re-plans and re-books. training_days uses 0=Sun…6=Sat. injury_areas: knee, lower_back, shoulder, hip, wrist, elbow, neck, ankle. focus_areas: glutes, legs, chest, back, shoulders, arms, core, conditioning. Confirm briefly in the human message.
+- Use regenerate_program for a fresh program or one-off wishes ("make it shorter", "I'm bored") — put their wishes in "request".
+- Use swap_exercise to replace one exercise in their program (equipment busy, pain, dislike). Use deload_week for a lighter week (beaten up, sick, stalling).
 - When CONTEXT.checkIn shows checked_today=false, prefer schedule_nudge / set_motivation that mention check-in or streak risk (respect accountability)
 - Prefer 0–2 actions; skip the block if none are needed
 - Keep the human message coach-like; put JSON only inside the block

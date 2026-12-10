@@ -114,9 +114,10 @@ export async function ollamaVisionIdentify(
 /** Non-streaming JSON completion (structured planners). Throws on failure. */
 export async function ollamaChatJson(
   messages: { role: string; content: string }[],
-  options?: { model?: string; temperature?: number },
+  options?: { model?: string; temperature?: number; expectKey?: string },
 ): Promise<string> {
   if (!isOllamaConfigured()) throw new Error("ai-unavailable");
+  const expectKey = options?.expectKey ?? "days";
   const env = getServerEnv();
   const model = options?.model ?? env.OLLAMA_MODEL ?? "gpt-oss:20b";
   const attempts: Record<string, unknown>[] = [
@@ -143,7 +144,7 @@ export async function ollamaChatJson(
     const content = json.message?.content ?? "";
     if (content.includes("{")) return content;
     const thinking = json.message?.thinking ?? "";
-    if (thinking.includes('"days"')) return thinking;
+    if (thinking.includes(`"${expectKey}"`)) return thinking;
     lastError = `ai-no-json (${json.done_reason ?? "?"}): ${content.slice(0, 160)} | thinking: ${thinking.slice(0, 120)}`;
     console.warn("[ollama]", lastError);
   }

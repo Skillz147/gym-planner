@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { Check, ChevronRight } from "lucide-react";
+import { BatteryCharging, Check, ChevronRight } from "lucide-react";
 import {
   enableOnDeviceReminders,
 } from "@/lib/buddy-client";
@@ -35,13 +35,20 @@ import {
 import { GearsView } from "./gears-view";
 import { ScheduleView } from "./schedule-view";
 import type { GuestWorkoutSet } from "@/lib/guest/types";
-import { progressionSuggestion } from "@/lib/plan-generator";
-import { suggestedWorkingLoad } from "@/lib/training-journey";
+import { EXERCISE_BY_ID } from "@/lib/training/library";
+import { currentDeload, targetsForDay } from "@/lib/training/store";
+import { formatReps } from "@/lib/training/progression";
+import type { NextTarget } from "@/lib/training/types";
+import { afterWorkoutLogged } from "@/lib/training/after-workout";
+import { requestTrainingPlan, shouldPersonaliseProgram } from "@/lib/training/client";
+import { FeedbackCard, RpeChips, TargetLine } from "./coach-ui";
+import { cn } from "@/lib/utils";
 import { MotivationBanner } from "./motivation-banner";
 import { DailyCheckIn } from "./daily-check-in";
 import { RewardsSheet } from "./rewards-sheet";
 import { TrophyEarnSheet } from "./trophy-earn-sheet";
 import { ProfileEditSheet } from "./profile-edit-sheet";
+import { RemindersSheet } from "./reminders-sheet";
 import { ProfileSummaryCard } from "./profile-summary-card";
 import { DietSheet } from "./diet-sheet";
 import { GymMode } from "./gym-mode";
@@ -150,6 +157,28 @@ export function AppViews() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guest?.plan?.id, guest?.buddyProfile?.intro_completed_at, refreshGuest]);
 
+  // Quietly upgrade the curated program to a coach-planned one (AI), like the diet.
+  useEffect(() => {
+    if (!guest?.profile.onboarding_completed_at || !flags.ollama) return;
+    if (!shouldPersonaliseProgram(guest.plan)) return;
+    let cancelled = false;
+    void requestTrainingPlan().then(async (store) => {
+      if (cancelled || !store) return;
+      await refreshGuest();
+      void enableOnDeviceReminders();
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guest?.plan?.fingerprint, guest?.plan?.source, flags.ollama]);
+
+  async function regenerateProgram() {
+    await requestTrainingPlan({ fresh: true });
+    await refreshGuest();
+    void enableOnDeviceReminders();
+  }
+
   if (loading || !guest) {
     return <AppLoading />;
   }
@@ -209,6 +238,7 @@ export function AppViews() {
               {tab === "schedule" && (
                 <ScheduleView
                   guest={guest}
+                  onRegenerate={regenerateProgram}
                   onStartGymMode={() => {
                     setTab("log");
                     setGymModeOpen(true);
@@ -451,39 +481,42 @@ function LogView({
   const [pending, startTransition] = useTransition();
   const [startedAt] = useState(() => new Date().toISOString());
   const [loggedSets, setLoggedSets] = useState<GuestWorkoutSet[]>([]);
-  const [inputs, setInputs] = useState<Record<string, { weight: number; reps: number }>>({});
+  const [inputs, setInputs] = useState<
+    Record<string, { weight: number; reps: number; rpe: number | null }>
+  >({});
 
   const exercises = useMemo(() => {
     if (!target) return [];
     return target.exercises.map((ex) => ({
       row: ex,
       meta: guest.exercises.find((e) => e.id === ex.exercise_id),
+      lib: EXERCISE_BY_ID.get(ex.exercise_id),
     }));
   }, [target, guest.exercises]);
+
+  const targets = useMemo(
+    () => (target ? targetsForDay(guest, target.planDay) : new Map<string, NextTarget>()),
+    [guest, target],
+  );
+  const deload = useMemo(() => currentDeload(guest), [guest]);
+  const [viewOpenedAt] = useState(() => Date.now());
+  const latestFeedback = useMemo(() => {
+    const w = guest.workouts.find((x) => x.feedback);
+    if (!w?.feedback || !w.completed_at) return null;
+    const ageH = (viewOpenedAt - new Date(w.completed_at).getTime()) / 3_600_000;
+    return ageH < 72 ? w.feedback : null;
+  }, [guest.workouts, viewOpenedAt]);
 
   useEffect(() => {
     if (!target) return;
     setLoggedSets([]);
-    const next: Record<string, { weight: number; reps: number }> = {};
-    const beginner = guest.profile.experience_level === "beginner";
-    const fallback = beginner
-      ? guest.profile.units === "imperial"
-        ? 15
-        : 8
-      : guest.profile.units === "imperial"
-        ? 45
-        : 20;
+    const next: Record<string, { weight: number; reps: number; rpe: number | null }> = {};
     for (const { row } of exercises) {
-      const suggested = suggestedWorkingLoad({
-        workouts: guest.workouts,
-        exerciseId: row.exercise_id,
-        repsMin: row.reps_min,
-        repsMax: row.reps_max,
-        fallbackWeight: fallback,
-      });
+      const t = targets.get(row.exercise_id);
       next[row.exercise_id] = {
-        weight: suggested.weightKg,
-        reps: suggested.reps,
+        weight: t?.weight ?? 0,
+        reps: t?.reps ?? row.reps_min,
+        rpe: null,
       };
     }
     setInputs(next);
@@ -495,30 +528,21 @@ function LogView({
     return loggedSets.filter((s) => s.exercise_id === exerciseId);
   }
 
-  function logSet(exerciseId: string, targetSets: number, repsMin: number, repsMax: number) {
-    const vals = inputs[exerciseId] ?? { weight: 20, reps: 10 };
+  function logSet(exerciseId: string, targetSets: number) {
+    const vals = inputs[exerciseId] ?? { weight: 0, reps: 10, rpe: null };
     const setNumber = setsFor(exerciseId).length + 1;
     if (setNumber > targetSets + 2) return;
+    const loadable = EXERCISE_BY_ID.get(exerciseId)?.loadable ?? true;
     const entry: GuestWorkoutSet = {
       id: crypto.randomUUID(),
       exercise_id: exerciseId,
       set_number: setNumber,
       reps: vals.reps,
-      weight_kg: vals.weight,
+      weight_kg: loadable || vals.weight > 0 ? vals.weight : null,
+      rpe: vals.rpe,
     };
     setLoggedSets((prev) => [...prev, entry]);
-    const tip = progressionSuggestion({
-      lastWeightKg: vals.weight,
-      lastReps: vals.reps,
-      repsMin,
-      repsMax,
-    });
-    if (tip.weightKg !== vals.weight) {
-      setInputs((prev) => ({
-        ...prev,
-        [exerciseId]: { ...vals, weight: tip.weightKg },
-      }));
-    }
+    setInputs((prev) => ({ ...prev, [exerciseId]: { ...vals, rpe: null } }));
   }
 
   function finishSession() {
@@ -526,6 +550,7 @@ function LogView({
     const setsSnapshot = loggedSets;
     const exerciseIds = new Set(setsSnapshot.map((s) => s.exercise_id));
     const completedAt = new Date();
+    const workoutId = crypto.randomUUID();
     const durationMinutes = Math.max(
       1,
       Math.round(
@@ -534,12 +559,13 @@ function LogView({
     );
     startTransition(async () => {
       const { newlyEarned } = await addGuestWorkout({
-        id: crypto.randomUUID(),
+        id: workoutId,
         user_plan_day_id: target.planDay.id,
         scheduled_session_id: target.session.id,
         started_at: startedAt,
         completed_at: completedAt.toISOString(),
         sets: setsSnapshot,
+        day_label: target.planDay.label,
       });
       setLoggedSets([]);
       await onRefresh();
@@ -558,6 +584,7 @@ function LogView({
         ),
       });
       if (newlyEarned.length) onTrophiesEarned?.(newlyEarned);
+      void afterWorkoutLogged(workoutId).then(() => onRefresh());
     });
   }
 
@@ -574,7 +601,7 @@ function LogView({
             Workout log
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Same workout as Schedule — log the session that&apos;s booked.
+            Targets come from your last sessions — hit them, tap how hard it felt, and your trainer adjusts the next one.
           </p>
         </div>
         {loggedSets.length > 0 && (
@@ -588,6 +615,10 @@ function LogView({
           </button>
         )}
       </div>
+
+      {latestFeedback && loggedSets.length === 0 && (
+        <FeedbackCard feedback={latestFeedback} title="Last session" />
+      )}
 
       {!target ? (
         <p className="rounded-2xl border border-dashed border-border px-3 py-4 text-sm text-muted-foreground">
@@ -609,6 +640,17 @@ function LogView({
                   {target.lifts.join(" · ")}
                 </p>
               )}
+              {deload.active && (
+                <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-sky-500/15 px-2.5 py-1 text-[11px] font-medium text-sky-700 dark:text-sky-300">
+                  <BatteryCharging className="h-3.5 w-3.5" aria-hidden />
+                  {deload.reason}
+                </p>
+              )}
+              {target.planDay.warmup ? (
+                <p className="mt-2 text-[11px] text-muted-foreground">
+                  Warm-up: {target.planDay.warmup}
+                </p>
+              ) : null}
               {target.alreadyLogged && loggedSets.length === 0 && (
                 <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-primary">
                   <Check className="h-3.5 w-3.5" aria-hidden />
@@ -631,18 +673,17 @@ function LogView({
           </section>
 
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {exercises.map(({ row, meta }) => {
+            {exercises.map(({ row, meta, lib }) => {
               const done = setsFor(row.exercise_id);
+              const t = targets.get(row.exercise_id);
               const vals = inputs[row.exercise_id] ?? {
-                weight: 20,
-                reps: 10,
+                weight: t?.weight ?? 0,
+                reps: t?.reps ?? row.reps_min,
+                rpe: null,
               };
-              const tip = progressionSuggestion({
-                lastWeightKg: vals.weight,
-                lastReps: vals.reps,
-                repsMin: row.reps_min,
-                repsMax: row.reps_max,
-              });
+              const timed = Boolean(lib?.timed);
+              const loadable = lib?.loadable ?? true;
+              const setCount = t?.sets ?? row.target_sets;
               return (
                 <div
                   key={row.id}
@@ -651,17 +692,20 @@ function LogView({
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-semibold">
-                        {meta?.name ?? "Exercise"}
+                        {lib?.name ?? meta?.name ?? "Exercise"}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {row.target_sets} sets · {row.reps_min}–{row.reps_max}{" "}
-                        reps · {row.rest_seconds}s rest
+                        {setCount} sets · {formatReps(row.exercise_id, row.reps_min, row.reps_max)}
+                        {timed ? "" : " reps"} · {row.rest_seconds}s rest
+                        {row.rir != null && !timed ? ` · ${row.rir} in reserve` : ""}
                       </p>
                     </div>
                     <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold tabular-nums text-muted-foreground">
-                      {done.length}/{row.target_sets}
+                      {done.length}/{setCount}
                     </span>
                   </div>
+
+                  {t ? <TargetLine target={t} units={guest.profile.units} /> : null}
 
                   {done.length > 0 && (
                     <ul className="flex flex-wrap gap-1.5">
@@ -670,35 +714,41 @@ function LogView({
                           key={s.id}
                           className="rounded-lg bg-primary/12 px-2 py-1 text-[11px] font-medium text-primary"
                         >
-                          Set {s.set_number}: {s.weight_kg}
-                          {unit} × {s.reps}
+                          Set {s.set_number}:{" "}
+                          {s.weight_kg != null && s.weight_kg > 0 ? `${s.weight_kg}${unit} × ` : ""}
+                          {s.reps}
+                          {timed ? "s" : ""}
                         </li>
                       ))}
                     </ul>
                   )}
 
-                  <div className="mt-auto grid grid-cols-2 gap-2">
+                  <div className={cn("mt-auto grid gap-2", loadable ? "grid-cols-2" : "grid-cols-1")}>
+                    {loadable && (
+                      <label className="text-[11px] text-muted-foreground">
+                        Weight ({unit})
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
+                          value={vals.weight}
+                          onChange={(e) =>
+                            setInputs((prev) => ({
+                              ...prev,
+                              [row.exercise_id]: {
+                                ...vals,
+                                weight: Number(e.target.value),
+                              },
+                            }))
+                          }
+                        />
+                      </label>
+                    )}
                     <label className="text-[11px] text-muted-foreground">
-                      Weight ({unit})
+                      {timed ? "Seconds" : "Reps"}
                       <input
                         type="number"
-                        className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
-                        value={vals.weight}
-                        onChange={(e) =>
-                          setInputs((prev) => ({
-                            ...prev,
-                            [row.exercise_id]: {
-                              ...vals,
-                              weight: Number(e.target.value),
-                            },
-                          }))
-                        }
-                      />
-                    </label>
-                    <label className="text-[11px] text-muted-foreground">
-                      Reps
-                      <input
-                        type="number"
+                        inputMode="numeric"
                         className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
                         value={vals.reps}
                         onChange={(e) =>
@@ -713,17 +763,20 @@ function LogView({
                       />
                     </label>
                   </div>
-                  <p className="text-[11px] text-muted-foreground">{tip.note}</p>
+                  {!timed && (
+                    <RpeChips
+                      value={vals.rpe}
+                      onChange={(rpe) =>
+                        setInputs((prev) => ({
+                          ...prev,
+                          [row.exercise_id]: { ...vals, rpe },
+                        }))
+                      }
+                    />
+                  )}
                   <button
                     type="button"
-                    onClick={() =>
-                      logSet(
-                        row.exercise_id,
-                        row.target_sets,
-                        row.reps_min,
-                        row.reps_max,
-                      )
-                    }
+                    onClick={() => logSet(row.exercise_id, setCount)}
                     className="w-full rounded-2xl border border-border py-2.5 text-sm font-semibold"
                   >
                     Log set {done.length + 1}
@@ -762,11 +815,17 @@ function LogView({
                     )}
                   </p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
+                    {w.day_label ? `${w.day_label} · ` : ""}
                     {w.sets.length} set{w.sets.length === 1 ? "" : "s"}
                     {unique.length
                       ? ` · ${unique.slice(0, 3).join(", ")}`
                       : ""}
                   </p>
+                  {w.feedback ? (
+                    <p className="mt-1 text-xs font-medium text-primary">
+                      {w.feedback.headline}
+                    </p>
+                  ) : null}
                 </li>
               );
             })}
@@ -793,6 +852,7 @@ function SettingsView({
   const [busy, setBusy] = useState(false);
   const [showEmail, setShowEmail] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [remindersOpen, setRemindersOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [signOutBusy, setSignOutBusy] = useState(false);
 
@@ -868,6 +928,20 @@ function SettingsView({
               <p className="text-sm font-semibold">Update profile</p>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 Helps your trainer know you better
+              </p>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setRemindersOpen(true)}
+            className="flex w-full items-center justify-between gap-3 rounded-3xl border border-border bg-card px-4 py-4 text-left"
+          >
+            <div className="min-w-0">
+              <p className="text-sm font-semibold">Coach reminders</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Choose what your trainer nudges you about, and when
               </p>
             </div>
             <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -997,6 +1071,15 @@ function SettingsView({
         buddyProfile={guest.buddyProfile}
         onRefresh={refreshGuest}
       />
+
+      {remindersOpen && (
+        <RemindersSheet
+          open
+          onClose={() => setRemindersOpen(false)}
+          guest={guest}
+          onRefresh={refreshGuest}
+        />
+      )}
 
       <ConfirmDialog
         open={signOutOpen}

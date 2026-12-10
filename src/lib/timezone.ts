@@ -80,7 +80,11 @@ export type ReminderKind =
   | "meal_snack"
   | "morning_focus"
   | "midday_log"
-  | "evening_grow";
+  | "evening_grow"
+  | "workout_focus"
+  | "rest_day_tip"
+  | "protein_nudge"
+  | "hydration_nudge";
 
 export function reminderFireAt(
   sessionStartUtc: Date,

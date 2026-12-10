@@ -8,6 +8,8 @@ import { dueRemindersForSession, weeklySummaryIdempotency } from "@/lib/reminder
 import { sendWebPush, type PushPayload } from "@/lib/push";
 import { isPushConfigured } from "@/lib/env.server";
 import { idempotencyKey } from "@/lib/timezone";
+import { buildCoachSlots, type CoachSession } from "@/lib/coach-notifications";
+import type { RemoteCoachState } from "@/lib/coach-state";
 
 export type DispatchResult = {
   sent: number;
@@ -32,11 +34,29 @@ export async function dispatchDueReminders(now = new Date()): Promise<DispatchRe
 
   const result: DispatchResult = { sent: 0, skipped: 0, failed: 0 };
 
-  const { data: profiles } = await admin
+  const { data: baseProfiles } = await admin
     .from("profiles")
     .select("id, travel_minutes, timezone, display_name, buddy_profile, country_code");
+  // coach_state is optional (newer schema) — read it separately so older
+  // databases keep working on the legacy path.
+  const { data: coachRows, error: coachErr } = await admin
+    .from("profiles")
+    .select("id, coach_state");
+  const coachByUser = new Map<string, RemoteCoachState>();
+  if (!coachErr) {
+    for (const row of coachRows ?? []) {
+      const state = row.coach_state as RemoteCoachState | null;
+      if (state && state.v === 1 && state.prefs) coachByUser.set(row.id as string, state);
+    }
+  }
+  const profiles = baseProfiles ?? [];
+
+  // Personal coach reminders (workout focus, missed, rest-day, nutrition,
+  // hydration, weekly review) for athletes whose device mirrored coach_state.
+  await dispatchCoachSlots(admin, profiles, coachByUser, now, lookAhead, result);
 
   for (const session of sessions ?? []) {
+    if (coachByUser.has(session.user_id)) continue; // handled by coach slots
     const profile = profiles?.find((p) => p.id === session.user_id);
     const buddy = (profile?.buddy_profile ?? {}) as { trainer_name?: string };
     const trainerName = buddy.trainer_name?.trim() || "Buddy";
@@ -65,9 +85,10 @@ export async function dispatchDueReminders(now = new Date()): Promise<DispatchRe
   // Meal-time pushes (generic local-food copy until diet syncs to server)
   await dispatchMealNudges(admin, profiles ?? [], now, lookAhead, result);
 
-  // Weekly summaries (simple UTC window; production can refine per-timezone batch)
+  // Weekly summaries (legacy — coach users get a personal review instead)
   if (now.getUTCDay() === 0 && now.getUTCHours() === 17) {
     for (const p of profiles ?? []) {
+      if (coachByUser.has(p.id)) continue;
       const key = weeklySummaryIdempotency(p.id, now.toISOString().slice(0, 10));
       const outcome = await sendToUserSubscriptions(
         admin,
@@ -88,6 +109,97 @@ export async function dispatchDueReminders(now = new Date()): Promise<DispatchRe
   }
 
   return result;
+}
+
+async function dispatchCoachSlots(
+  admin: ReturnType<typeof createAdminClient>,
+  profiles: {
+    id: string;
+    timezone?: string | null;
+    travel_minutes?: number | null;
+    display_name?: string | null;
+  }[],
+  coachByUser: Map<string, RemoteCoachState>,
+  now: Date,
+  lookAhead: number,
+  result: DispatchResult,
+) {
+  if (!coachByUser.size) return;
+  const userIds = [...coachByUser.keys()];
+  const horizonFrom = addMinutes(now, -36 * 60).toISOString();
+  const horizonTo = addMinutes(now, 48 * 60).toISOString();
+  let sessionRows: Record<string, unknown>[] | null = null;
+  const withMeta = await admin
+    .from("scheduled_sessions")
+    .select("id, user_id, scheduled_at, status, duration_minutes, is_rest_day, title, summary")
+    .in("user_id", userIds)
+    .gte("scheduled_at", horizonFrom)
+    .lte("scheduled_at", horizonTo);
+  if (withMeta.error) {
+    const plain = await admin
+      .from("scheduled_sessions")
+      .select("id, user_id, scheduled_at, status, duration_minutes, is_rest_day")
+      .in("user_id", userIds)
+      .gte("scheduled_at", horizonFrom)
+      .lte("scheduled_at", horizonTo);
+    sessionRows = plain.data as Record<string, unknown>[] | null;
+  } else {
+    sessionRows = withMeta.data as Record<string, unknown>[] | null;
+  }
+
+  const windowStart = addMinutes(now, -lookAhead);
+  const windowEnd = addMinutes(now, lookAhead);
+
+  for (const [userId, state] of coachByUser) {
+    const profile = profiles.find((p) => p.id === userId);
+    const sessions: CoachSession[] = (sessionRows ?? [])
+      .filter((r) => r.user_id === userId && !r.is_rest_day)
+      .map((r) => ({
+        id: r.id as string,
+        scheduled_at: r.scheduled_at as string,
+        status: r.status as string,
+        title: (r.title as string | null) ?? null,
+        summary: (r.summary as string | null) ?? null,
+        minutes: (r.duration_minutes as number | null) ?? null,
+      }));
+    const slots = buildCoachSlots({
+      timezone: profile?.timezone || "Africa/Lagos",
+      trainerName: state.trainer_name,
+      preferredName: state.preferred_name || profile?.display_name,
+      style: state.style,
+      goal: state.goal,
+      prefs: state.prefs,
+      sessions,
+      loggedDates: state.logged_dates,
+      travelMinutes: profile?.travel_minutes ?? 20,
+      atGym: state.at_gym,
+      nutrition: state.nutrition,
+      injuries: state.injuries,
+      week: state.week,
+      now: windowStart,
+      horizonDays: 2,
+    });
+    for (const slot of slots) {
+      const fireAt = new Date(slot.fireAt);
+      if (isBefore(fireAt, windowStart) || !isBefore(fireAt, windowEnd)) continue;
+      // A session already logged / skipped → no workout or missed pushes.
+      if (slot.sessionId) {
+        const row = sessions.find((s) => s.id === slot.sessionId);
+        if (row && row.status !== "planned") continue;
+      }
+      const key = `coach:${userId}:${slot.id}`;
+      const outcome = await sendToUserSubscriptions(
+        admin,
+        userId,
+        { idempotencyKey: key, kind: slot.kind },
+        { title: slot.title, body: slot.body, url: slot.url, tag: slot.id },
+        slot.kind,
+      );
+      result.sent += outcome.sent;
+      result.skipped += outcome.skipped;
+      result.failed += outcome.failed;
+    }
+  }
 }
 
 async function dispatchMealNudges(

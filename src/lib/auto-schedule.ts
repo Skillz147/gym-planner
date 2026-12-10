@@ -9,7 +9,7 @@ import type {
 import { localDateTimeToUtc } from "@/lib/timezone";
 
 /** Bump when schedule shape changes so old slots get replaced. */
-export const BUDDY_AUTO_NOTE = "buddy_auto_v2";
+export const BUDDY_AUTO_NOTE = "buddy_auto_v3";
 
 const ENERGY_DEFAULT_TIME: Record<EnergyWindow, string> = {
   morning: "06:30",
@@ -72,6 +72,8 @@ export type AutoScheduleInput = {
     "timezone" | "days_per_week" | "session_length_minutes" | "preferred_training_times"
   >;
   energyWindow?: EnergyWindow | null;
+  /** Explicit training weekdays (0=Sun … 6=Sat) chosen by the athlete. */
+  weekdays?: number[];
   /** How many days ahead to materialize (default 14). */
   horizonDays?: number;
   from?: Date;
@@ -85,7 +87,9 @@ export function buildBuddyAutoSessions(
   input: AutoScheduleInput,
 ): Omit<GuestScheduledSession, "id">[] {
   const daysPerWeek = input.profile.days_per_week ?? input.plan.days.length ?? 3;
-  const weekdays = pickTrainingWeekdays(daysPerWeek);
+  const weekdays = input.weekdays?.length
+    ? [...new Set(input.weekdays)].filter((d) => d >= 0 && d <= 6)
+    : pickTrainingWeekdays(daysPerWeek);
   const times = preferredTimeList({
     preferredTimes: input.profile.preferred_training_times,
     energyWindow: input.energyWindow,
@@ -105,7 +109,8 @@ export function buildBuddyAutoSessions(
     if (!weekdays.includes(dow)) continue;
 
     const dateKey = localDateKeyInTz(input.profile.timezone, day);
-    const timeLocal = times[planCursor % times.length]!;
+    // One consistent training time (the athlete's first preferred slot).
+    const timeLocal = times[0]!;
     const startUtc = localDateTimeToUtc(dateKey, timeLocal, input.profile.timezone);
     if (startUtc.getTime() <= from.getTime()) continue;
 

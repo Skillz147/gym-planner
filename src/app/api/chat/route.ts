@@ -2,6 +2,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { BUDDY_ACTION_PROTOCOL } from "@/lib/buddy-actions";
 import { NUTRITION_COACHING } from "@/lib/nutrition/guidance";
+import { TRAINING_COACHING } from "@/lib/training/guidance";
 import {
   checkInStateFromDb,
   formatCheckInContextForBuddy,
@@ -250,6 +251,11 @@ export async function POST(request: Request) {
           weight_kg: profile?.weight_kg ?? null,
           age_years: profile?.age_years ?? null,
           sex: profile?.sex ?? null,
+          equipment_access: profile?.equipment_access ?? null,
+          injury_areas: profile?.injury_areas ?? [],
+          focus_areas: profile?.focus_areas ?? [],
+          preferred_split: profile?.preferred_split ?? "auto",
+          training_days: profile?.training_days ?? [],
           onboarding_completed_at: profile?.onboarding_completed_at ?? null,
         },
         buddyProfile: (profile?.buddy_profile as {
@@ -273,6 +279,8 @@ export async function POST(request: Request) {
         (profile as { country_code?: string | null } | null)?.country_code ??
         null;
 
+      // The device holds the live program + logs (progression engine); prefer it.
+      const overlayHasTraining = Boolean(guestContext?.includes('"training"'));
       context = [
         "User profile (experience, goal, schedule prefs, limitations, units, location, country, body metrics):",
         JSON.stringify(profile, null, 2),
@@ -301,8 +309,8 @@ export async function POST(request: Request) {
         ),
         "Training journey (progress from logs + check-ins):",
         formatJourneyForBuddy(journey),
-        "Active plan with days/exercises:",
-        JSON.stringify(plan, null, 2),
+        overlayHasTraining ? "" : "Active plan with days/exercises:",
+        overlayHasTraining ? "" : JSON.stringify(plan, null, 2),
         "Gyms and confirmed equipment:",
         JSON.stringify(
           (gymRows ?? []).map((g) => ({
@@ -328,9 +336,11 @@ export async function POST(request: Request) {
         ),
         "Upcoming sessions:",
         JSON.stringify(upcomingSessions, null, 2),
-        "Recent workouts:",
-        JSON.stringify(recentWorkouts, null, 2),
-        guestContext ? "Local country / diet / gyms overlay:" : "",
+        overlayHasTraining ? "" : "Recent workouts:",
+        overlayHasTraining ? "" : JSON.stringify(recentWorkouts, null, 2),
+        guestContext
+          ? "Device overlay (country, diet, gyms, CONTEXT.training = live program, targets, recent sessions):"
+          : "",
         guestContext ?? "",
       ]
         .filter(Boolean)
@@ -364,6 +374,8 @@ export async function POST(request: Request) {
     BUDDY_ACTION_PROTOCOL,
     "",
     NUTRITION_COACHING,
+    "",
+    TRAINING_COACHING,
     "",
     "---",
     "CONTEXT (read-only; confirm before changing schedule):",

@@ -185,6 +185,16 @@ export function AppProvider({
             onboarding_completed_at: store.profile.onboarding_completed_at,
           })
           .eq("id", user.id);
+        await supabase
+          .from("profiles")
+          .update({
+            equipment_access: store.profile.equipment_access,
+            injury_areas: store.profile.injury_areas,
+            focus_areas: store.profile.focus_areas,
+            preferred_split: store.profile.preferred_split,
+            training_days: store.profile.training_days,
+          })
+          .eq("id", user.id);
         const { instantiatePlanFromTemplate } = await import("@/lib/plan-actions");
         await instantiatePlanFromTemplate(supabase, user.id, profile);
       }

@@ -26,6 +26,13 @@ export type GuestProfile = {
   weight_kg: number | null;
   age_years: number | null;
   sex: BiologicalSex | null;
+  /** Training preferences that shape the program (curated + AI). */
+  equipment_access: import("@/lib/training/types").EquipmentAccess | null;
+  injury_areas: import("@/lib/training/types").InjuryArea[];
+  focus_areas: import("@/lib/training/types").FocusArea[];
+  preferred_split: import("@/lib/training/types").SplitPreference;
+  /** Explicit training weekdays (0=Sun … 6=Sat); empty = coach spreads them. */
+  training_days: number[];
   onboarding_completed_at: string | null;
 };
 
@@ -84,6 +91,8 @@ export type GuestPlanDayExercise = {
   reps_max: number;
   rest_seconds: number;
   notes?: string;
+  /** Target reps in reserve. */
+  rir?: number;
 };
 
 export type GuestPlanDay = {
@@ -92,6 +101,8 @@ export type GuestPlanDay = {
   label: string;
   focus: string;
   exercises: GuestPlanDayExercise[];
+  warmup?: string;
+  est_minutes?: number;
 };
 
 export type GuestPlan = {
@@ -100,6 +111,18 @@ export type GuestPlan = {
   template_slug: string;
   is_active: boolean;
   days: GuestPlanDay[];
+  /** ai = coach-planned, curated = built-in planner. */
+  source?: "ai" | "curated";
+  split?: string;
+  rationale?: string[];
+  tips?: string[];
+  weekly_sets?: Record<string, number>;
+  deload_every_weeks?: number;
+  created_at?: string;
+  /** Profile/equipment snapshot — program rebuilds when it drifts. */
+  fingerprint?: string;
+  last_deload_at?: string | null;
+  deload_until?: string | null;
 };
 
 export type GuestScheduledSession = {
@@ -120,6 +143,8 @@ export type GuestWorkoutSet = {
   set_number: number;
   reps: number | null;
   weight_kg: number | null;
+  /** Rate of perceived exertion 6–10 (optional). */
+  rpe?: number | null;
   notes?: string;
 };
 
@@ -130,6 +155,9 @@ export type GuestWorkoutSession = {
   started_at: string;
   completed_at: string | null;
   sets: GuestWorkoutSet[];
+  /** Coach review written after the session (rules first, AI when available). */
+  feedback?: import("@/lib/training/types").SessionFeedback;
+  day_label?: string;
 };
 
 export type GuestEquipment = {
@@ -221,6 +249,8 @@ export type GuestStore = {
   dietPlan: GuestDietPlan | null;
   /** Diet filters (vegetarian, no pork, …) chosen on the diet sheet. */
   dietPreferences?: import("@/lib/nutrition/types").DietPreference[];
+  /** Which coach reminders the athlete wants + morning briefing time. */
+  reminderPrefs?: import("@/lib/coach-notifications").ReminderPrefs;
   /** Keeps schedule/log densification in sync with journey phase. */
   journeySync?: GuestJourneySync;
   /** @deprecated migrated into gyms[].equipment */

@@ -32,6 +32,25 @@ import { useApp } from "./providers/app-provider";
 import { formatTime12h } from "@/lib/timezone";
 import { cn } from "@/lib/utils";
 import { AUTH_ERROR_MESSAGE, GoogleButton } from "./ui/google-button";
+import { ChipGroup, WEEKDAY_OPTIONS } from "./ui/chip-group";
+import { pickTrainingWeekdays } from "@/lib/auto-schedule";
+import {
+  EQUIPMENT_ACCESS_LABELS,
+  FOCUS_AREAS,
+  FOCUS_LABELS,
+  INJURY_AREAS,
+  INJURY_LABELS,
+  type EquipmentAccess,
+  type FocusArea,
+  type InjuryArea,
+} from "@/lib/training/types";
+
+const equipmentIcons: Record<EquipmentAccess, LucideIcon> = {
+  full_gym: Building2,
+  basic_gym: Dumbbell,
+  dumbbells: Home,
+  bodyweight: Sparkles,
+};
 
 const STEPS = [
   "experience",
@@ -64,9 +83,14 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
   const [goal, setGoal] = useState<Goal>("general_fitness");
   const [days_per_week, setDays] = useState(3);
   const [session_length_minutes, setLength] = useState(45);
-  const [preferred_training_times, setTimes] = useState<string[]>(["06:30", "18:00"]);
-  const [training_location, setLocation] = useState<TrainingLocation>("gym");
+  const [preferred_training_times, setTimes] = useState<string[]>(["18:00"]);
+  const [training_days, setTrainingDays] = useState<number[]>(() => pickTrainingWeekdays(3));
+  const [equipment_access, setEquipment] = useState<EquipmentAccess>("full_gym");
+  const training_location: TrainingLocation =
+    equipment_access === "full_gym" || equipment_access === "basic_gym" ? "gym" : "home";
   const [injuries_limitations, setInjuries] = useState("");
+  const [injury_areas, setInjuryAreas] = useState<InjuryArea[]>([]);
+  const [focus_areas, setFocusAreas] = useState<FocusArea[]>([]);
   const [units, setUnits] = useState<"metric" | "imperial">("metric");
   const [submitting, setSubmitting] = useState(false);
 
@@ -86,6 +110,10 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
       injuries_limitations: injuries_limitations || null,
       units,
       display_name: "Athlete",
+      equipment_access,
+      injury_areas,
+      focus_areas,
+      training_days,
     });
     setSubmitting(false);
     onDone();
@@ -224,13 +252,27 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
                 min={1}
                 max={6}
                 display={`${days_per_week}d`}
-                onChange={setDays}
+                onChange={(n) => {
+                  setDays(n);
+                  setTrainingDays(pickTrainingWeekdays(n));
+                }}
+              />
+              <ChipGroup
+                label="Which days work best?"
+                columns={7}
+                options={WEEKDAY_OPTIONS.map((d) => ({ value: d.value, label: d.label.slice(0, 2) }))}
+                value={training_days}
+                onChange={(next) => {
+                  if (!next.length) return;
+                  setTrainingDays(next);
+                  setDays(Math.min(6, next.length));
+                }}
               />
               <ScheduleSlider
                 icon={Dumbbell}
                 label="Session length"
                 value={session_length_minutes}
-                min={30}
+                min={20}
                 max={90}
                 step={5}
                 display={`${session_length_minutes}m`}
@@ -241,14 +283,16 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
           {current === "preferences" && (
             <div className="flex w-full flex-col gap-4">
               <StepOptions
-                label="Training location"
+                label="What can you train with?"
                 columns={2}
-                options={[
-                  { value: "gym", label: "Gym", hint: "Full equipment.", icon: Building2 },
-                  { value: "home", label: "Home", hint: "Minimal gear.", icon: Home },
-                ]}
-                value={training_location}
-                onChange={(v) => setLocation(v as TrainingLocation)}
+                options={(Object.keys(EQUIPMENT_ACCESS_LABELS) as EquipmentAccess[]).map((v) => ({
+                  value: v,
+                  label: EQUIPMENT_ACCESS_LABELS[v].label,
+                  hint: EQUIPMENT_ACCESS_LABELS[v].hint,
+                  icon: equipmentIcons[v],
+                }))}
+                value={equipment_access}
+                onChange={(v) => setEquipment(v as EquipmentAccess)}
               />
               <StepOptions
                 label="Units"
@@ -264,13 +308,26 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
             </div>
           )}
           {current === "limitations" && (
-            <div className="w-full">
-              <label className="text-sm font-medium">Limitations (optional)</label>
+            <div className="flex w-full flex-col gap-4">
+              <ChipGroup
+                label="Anything that hurts or needs care?"
+                hint="Your trainer will pick joint-friendly moves."
+                options={INJURY_AREAS.map((v) => ({ value: v, label: INJURY_LABELS[v] }))}
+                value={injury_areas}
+                onChange={setInjuryAreas}
+              />
               <textarea
-                className="mt-2 h-28 w-full rounded-2xl border border-border bg-background p-3 text-sm leading-relaxed"
+                className="h-20 w-full rounded-2xl border border-border bg-background p-3 text-sm leading-relaxed"
                 value={injuries_limitations}
                 onChange={(e) => setInjuries(e.target.value)}
-                placeholder="Lower back, shoulder, etc."
+                placeholder="Anything else? e.g. old ACL surgery, no jumping"
+              />
+              <ChipGroup
+                label="Want to prioritise anything? (up to 2)"
+                options={FOCUS_AREAS.map((v) => ({ value: v, label: FOCUS_LABELS[v] }))}
+                value={focus_areas}
+                max={2}
+                onChange={setFocusAreas}
               />
             </div>
           )}
@@ -279,7 +336,25 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
               <ReviewRow label="Level" value={experienceLabel(experience_level)} />
               <ReviewRow label="Goal" value={goalLabel(goal)} />
               <ReviewRow label="Schedule" value={`${days_per_week}×${session_length_minutes}m`} />
-              <ReviewRow label="Where" value={training_location === "gym" ? "Gym" : "Home"} />
+              <ReviewRow
+                label="Days"
+                value={WEEKDAY_OPTIONS.filter((d) => training_days.includes(d.value))
+                  .map((d) => d.label)
+                  .join(" · ")}
+              />
+              <ReviewRow label="Equipment" value={EQUIPMENT_ACCESS_LABELS[equipment_access].label} />
+              {injury_areas.length > 0 && (
+                <ReviewRow
+                  label="Go easy on"
+                  value={injury_areas.map((a) => INJURY_LABELS[a]).join(", ")}
+                />
+              )}
+              {focus_areas.length > 0 && (
+                <ReviewRow
+                  label="Focus"
+                  value={focus_areas.map((a) => FOCUS_LABELS[a]).join(", ")}
+                />
+              )}
             </dl>
           )}
         </div>
@@ -336,17 +411,16 @@ function TimeChips({
 }) {
   return (
     <div className="w-full">
-      <p className="text-sm font-medium text-muted-foreground">Reminder times</p>
+      <p className="text-sm font-medium text-muted-foreground">Usual training time</p>
       <div className="mt-2 grid w-full grid-cols-4 gap-2">
         {["06:30", "12:00", "18:00", "20:00"].map((t) => {
-          const on = times.includes(t);
+          const on = times[0] === t;
           return (
             <button
               key={t}
               type="button"
-              onClick={() =>
-                onChange(on ? times.filter((x) => x !== t) : [...times, t])
-              }
+              aria-pressed={on}
+              onClick={() => onChange([t])}
               className={cn(
                 "w-full rounded-xl border py-2.5 text-center text-xs font-semibold",
                 on

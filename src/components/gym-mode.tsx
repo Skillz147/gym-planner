@@ -3,9 +3,12 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { Check, ChevronLeft, ChevronRight, Timer, Zap } from "lucide-react";
 import { addGuestWorkout } from "@/lib/guest/repository";
-import { progressionSuggestion } from "@/lib/plan-generator";
 import type { ActiveLogTarget } from "@/lib/session-workout";
-import { suggestedWorkingLoad } from "@/lib/training-journey";
+import { EXERCISE_BY_ID } from "@/lib/training/library";
+import { formatReps } from "@/lib/training/progression";
+import { targetsForDay } from "@/lib/training/store";
+import { afterWorkoutLogged } from "@/lib/training/after-workout";
+import { RpeChips, TargetLine } from "./coach-ui";
 import type { GuestStore, GuestTrophy, GuestWorkoutSet } from "@/lib/guest/types";
 import type { SessionShareInput } from "@/lib/session-share";
 import {
@@ -40,9 +43,9 @@ export function GymMode({
   const [startedAt] = useState(() => new Date().toISOString());
   const [exerciseIndex, setExerciseIndex] = useState(0);
   const [loggedSets, setLoggedSets] = useState<GuestWorkoutSet[]>([]);
-  const [inputs, setInputs] = useState<Record<string, { weight: number; reps: number }>>(
-    {},
-  );
+  const [inputs, setInputs] = useState<
+    Record<string, { weight: number; reps: number; rpe: number | null }>
+  >({});
   const [restLeft, setRestLeft] = useState(0);
   const [wakeOn, setWakeOn] = useState(false);
   const [wakeSupported] = useState(() => isWakeLockSupported());
@@ -52,9 +55,11 @@ export function GymMode({
       target.exercises.map((ex) => ({
         row: ex,
         meta: guest.exercises.find((e) => e.id === ex.exercise_id),
+        lib: EXERCISE_BY_ID.get(ex.exercise_id),
       })),
     [target.exercises, guest.exercises],
   );
+  const targets = useMemo(() => targetsForDay(guest, target.planDay), [guest, target.planDay]);
 
   const current = exercises[exerciseIndex] ?? exercises[0];
   const unit = guest.profile.units === "imperial" ? "lb" : "kg";
@@ -64,27 +69,10 @@ export function GymMode({
     setExerciseIndex(0);
     setLoggedSets([]);
     setRestLeft(0);
-    const next: Record<string, { weight: number; reps: number }> = {};
-    const beginner = guest.profile.experience_level === "beginner";
-    const fallback = beginner
-      ? guest.profile.units === "imperial"
-        ? 15
-        : 8
-      : guest.profile.units === "imperial"
-        ? 45
-        : 20;
+    const next: Record<string, { weight: number; reps: number; rpe: number | null }> = {};
     for (const { row } of exercises) {
-      const suggested = suggestedWorkingLoad({
-        workouts: guest.workouts,
-        exerciseId: row.exercise_id,
-        repsMin: row.reps_min,
-        repsMax: row.reps_max,
-        fallbackWeight: fallback,
-      });
-      next[row.exercise_id] = {
-        weight: suggested.weightKg,
-        reps: suggested.reps,
-      };
+      const t = targets.get(row.exercise_id);
+      next[row.exercise_id] = { weight: t?.weight ?? 0, reps: t?.reps ?? row.reps_min, rpe: null };
     }
     setInputs(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -119,38 +107,36 @@ export function GymMode({
   if (!current) return null;
 
   const done = loggedSets.filter((s) => s.exercise_id === current.row.exercise_id);
-  const vals = inputs[current.row.exercise_id] ?? { weight: 20, reps: 10 };
-  const tip = progressionSuggestion({
-    lastWeightKg: vals.weight,
-    lastReps: vals.reps,
-    repsMin: current.row.reps_min,
-    repsMax: current.row.reps_max,
-  });
+  const currentTarget = targets.get(current.row.exercise_id);
+  const vals = inputs[current.row.exercise_id] ?? {
+    weight: currentTarget?.weight ?? 0,
+    reps: currentTarget?.reps ?? current.row.reps_min,
+    rpe: null,
+  };
+  const timed = Boolean(current.lib?.timed);
+  const loadable = current.lib?.loadable ?? true;
+  const setTarget = currentTarget?.sets ?? current.row.target_sets;
   const resting = restLeft > 0;
-  const totalTarget = exercises.reduce((n, e) => n + e.row.target_sets, 0);
+  const totalTarget = exercises.reduce(
+    (n, e) => n + (targets.get(e.row.exercise_id)?.sets ?? e.row.target_sets),
+    0,
+  );
   const totalDone = loggedSets.length;
 
   function logSet() {
     const setNumber = done.length + 1;
-    if (setNumber > current.row.target_sets + 2) return;
+    if (setNumber > setTarget + 2) return;
     const entry: GuestWorkoutSet = {
       id: crypto.randomUUID(),
       exercise_id: current.row.exercise_id,
       set_number: setNumber,
       reps: vals.reps,
-      weight_kg: vals.weight,
+      weight_kg: loadable || vals.weight > 0 ? vals.weight : null,
+      rpe: vals.rpe,
     };
     setLoggedSets((prev) => [...prev, entry]);
-    if (tip.weightKg !== vals.weight) {
-      setInputs((prev) => ({
-        ...prev,
-        [current.row.exercise_id]: { ...vals, weight: tip.weightKg },
-      }));
-    }
-    setRestLeft(current.row.rest_seconds || 90);
-    if (setNumber >= current.row.target_sets && exerciseIndex < exercises.length - 1) {
-      // stay on exercise until they advance; rest still runs
-    }
+    setInputs((prev) => ({ ...prev, [current.row.exercise_id]: { ...vals, rpe: null } }));
+    setRestLeft(currentTarget?.rest_seconds || current.row.rest_seconds || 90);
   }
 
   function finish() {
@@ -164,9 +150,11 @@ export function GymMode({
         (completedAt.getTime() - new Date(startedAt).getTime()) / 60_000,
       ),
     );
+    const workoutId = crypto.randomUUID();
     startTransition(async () => {
       const { newlyEarned } = await addGuestWorkout({
-        id: crypto.randomUUID(),
+        id: workoutId,
+        day_label: target.planDay.label,
         user_plan_day_id: target.planDay.id,
         scheduled_session_id: target.session.id,
         started_at: startedAt,
@@ -189,6 +177,7 @@ export function GymMode({
         ),
       });
       if (newlyEarned.length) onTrophiesEarned?.(newlyEarned);
+      void afterWorkoutLogged(workoutId).then(() => onRefresh());
       onClose();
     });
   }
@@ -271,15 +260,18 @@ export function GymMode({
               </div>
 
               <h2 className="font-display text-3xl font-bold tracking-tight">
-                {current.meta?.name ?? "Exercise"}
+                {current.lib?.name ?? current.meta?.name ?? "Exercise"}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                {current.row.target_sets} sets · {current.row.reps_min}–
-                {current.row.reps_max} reps · {current.row.rest_seconds}s rest
+                {setTarget} sets · {formatReps(current.row.exercise_id, current.row.reps_min, current.row.reps_max)}
+                {timed ? "" : " reps"} · {current.row.rest_seconds}s rest
               </p>
+              {currentTarget ? (
+                <TargetLine target={currentTarget} units={guest.profile.units} className="mt-3" />
+              ) : null}
 
               <div className="mt-4 flex flex-wrap gap-1.5">
-                {Array.from({ length: current.row.target_sets }, (_, i) => {
+                {Array.from({ length: setTarget }, (_, i) => {
                   const set = done[i];
                   return (
                     <span
@@ -294,8 +286,11 @@ export function GymMode({
                       {set ? (
                         <>
                           <Check className="mr-1 h-3 w-3" />
-                          {set.weight_kg}
-                          {unit}×{set.reps}
+                          {set.weight_kg != null && set.weight_kg > 0
+                            ? `${set.weight_kg}${unit}×`
+                            : ""}
+                          {set.reps}
+                          {timed ? "s" : ""}
                         </>
                       ) : (
                         `Set ${i + 1}`
@@ -305,7 +300,8 @@ export function GymMode({
                 })}
               </div>
 
-              <div className="mt-6 grid grid-cols-2 gap-3">
+              <div className={cn("mt-6 grid gap-3", loadable ? "grid-cols-2" : "grid-cols-1")}>
+                {loadable && (
                 <label className="text-xs font-medium text-muted-foreground">
                   Weight ({unit})
                   <input
@@ -324,8 +320,9 @@ export function GymMode({
                     }
                   />
                 </label>
+                )}
                 <label className="text-xs font-medium text-muted-foreground">
-                  Reps
+                  {timed ? "Seconds" : "Reps"}
                   <input
                     type="number"
                     inputMode="numeric"
@@ -343,9 +340,18 @@ export function GymMode({
                   />
                 </label>
               </div>
-              <p className="mt-3 pb-2 text-xs text-muted-foreground">
-                {tip.note}
-              </p>
+              {!timed && (
+                <RpeChips
+                  className="mt-3 pb-2"
+                  value={vals.rpe}
+                  onChange={(rpe) =>
+                    setInputs((prev) => ({
+                      ...prev,
+                      [current.row.exercise_id]: { ...vals, rpe },
+                    }))
+                  }
+                />
+              )}
             </div>
 
             <div className="shrink-0 space-y-2.5 border-t border-border px-5 pb-[calc(var(--sab)+0.75rem)] pt-3">
@@ -356,7 +362,7 @@ export function GymMode({
               >
                 Log set {done.length + 1}
               </button>
-              {done.length >= current.row.target_sets &&
+              {done.length >= setTarget &&
                 exerciseIndex < exercises.length - 1 && (
                   <button
                     type="button"
