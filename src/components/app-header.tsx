@@ -2,7 +2,6 @@
 
 import { Settings, Trophy, UtensilsCrossed } from "lucide-react";
 import { GymPlannerLogo } from "./brand/gym-planner-logo";
-import { SyncStatusChip } from "./sync-status-chip";
 import { cn } from "@/lib/utils";
 
 function HeaderIconButton({
@@ -32,7 +31,6 @@ function HeaderIconButton({
 }
 
 export function AppHeader({
-  onSignIn,
   onOpenSettings,
   onOpenRewards,
   onOpenDiet,
@@ -40,7 +38,6 @@ export function AppHeader({
   trophyCount = 0,
   hasDietPlan = false,
 }: {
-  onSignIn: () => void;
   onOpenSettings: () => void;
   onOpenRewards: () => void;
   onOpenDiet: () => void;
@@ -53,7 +50,6 @@ export function AppHeader({
       <div className="mx-auto flex h-12 w-full max-w-lg items-center justify-between gap-2 px-3">
         <GymPlannerLogo size="sm" variant="color" />
         <div className="flex items-center gap-0.5">
-          <SyncStatusChip onSignIn={onSignIn} />
           <HeaderIconButton
             label="Weekly diet"
             onClick={onOpenDiet}

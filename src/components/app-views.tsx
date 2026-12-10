@@ -177,7 +177,6 @@ export function AppViews() {
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {!hideChrome && (
           <AppHeader
-            onSignIn={() => setTab("settings")}
             onOpenSettings={() => setTab("settings")}
             onOpenRewards={() => setRewardsOpen(true)}
             onOpenDiet={() => setDietOpen(true)}
