@@ -41,6 +41,9 @@
   margin: 0;
   border-top: 1px solid var(--border);
   background: var(--background);
+  /* Lift icons/labels above the home indicator + bottom corner radius */
+  padding-bottom: constant(safe-area-inset-bottom);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 .gp-tabbar__row {
@@ -50,8 +53,10 @@
   width: 100%;
   max-width: 32rem;
   margin-inline: auto;
+  /* Inset edge tabs (Home / Profile) from the rounded screen corners */
+  padding-inline: max(0.45rem, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   padding-top: 0.2rem;
-  padding-bottom: 0;
+  padding-bottom: 0.15rem;
 }
 
 .gp-tabbar__btn {
@@ -62,7 +67,7 @@
   gap: 0.12rem;
   margin: 0;
   border: 0;
-  padding: 0 0 0.35rem;
+  padding: 0 0 0.2rem;
   background: transparent;
   color: var(--muted-foreground);
   font-size: 10px;
@@ -83,11 +88,11 @@
 }
 
 .gp-main--with-tabbar {
-  padding-bottom: 4.15rem;
+  padding-bottom: calc(3.3rem + env(safe-area-inset-bottom, 0px) + 0.85rem);
 }
 
 .gp-float-above-tabbar {
-  bottom: 4.15rem;
+  bottom: calc(3.3rem + env(safe-area-inset-bottom, 0px) + 0.85rem);
   right: 1rem;
 }
 
