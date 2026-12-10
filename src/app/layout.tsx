@@ -100,6 +100,8 @@ export const metadata: Metadata = {
   },
   other: {
     "ai-content": siteConfig.description,
+    "apple-mobile-web-app-capable": "yes",
+    "mobile-web-app-capable": "yes",
   },
 };
 

@@ -193,8 +193,8 @@ export function AppViews() {
         hasDietPlan={Boolean(guest.dietPlan)}
       />
     )}
-  <div className={cn("flex min-h-0 flex-1 flex-col", !hideChrome && "pb-[calc(var(--tabbar-h)+var(--sab))]")}>
-    <div className={cn("flex-1 overflow-y-auto", !hideChrome && "pb-20")}>
+  <div className="flex min-h-0 flex-1 flex-col">
+    <div className={cn("flex-1 overflow-y-auto", !hideChrome && "pb-tabbar")}>
       {tab === "home" && (
         <HomeView
           guest={guest}
@@ -287,8 +287,13 @@ export function AppViews() {
     )}
     {!hideChrome && <BuddyWidget />}
     {!hideChrome && (
-    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border/80 bg-background pb-safe">
-      <div className="mx-auto flex max-w-lg">
+    <nav
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-border/80 bg-background/95 backdrop-blur-md"
+      style={{
+        paddingBottom: "max(env(safe-area-inset-bottom, 0px), 12px)",
+      }}
+    >
+      <div className="mx-auto flex h-[var(--tabbar-h)] max-w-lg items-stretch">
         {(
           [
             ["home", "Home", Home],
@@ -302,11 +307,11 @@ export function AppViews() {
             type="button"
             onClick={() => setTab(id)}
             className={cn(
-              "flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px]",
+              "flex flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium",
               tab === id ? "text-primary" : "text-muted-foreground",
             )}
           >
-            <Icon className="h-5 w-5" />
+            <Icon className="h-5 w-5" strokeWidth={tab === id ? 2.25 : 1.75} />
             {label}
           </button>
         ))}

@@ -196,7 +196,10 @@ export function GymMode({
 
   return (
     <div className="fixed inset-0 z-[60] mx-auto flex w-full max-w-lg flex-col bg-background">
-      <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-3 pt-[calc(var(--sat)+0.75rem)]">
+      <header
+        className="flex items-center justify-between gap-2 border-b border-border px-4 pb-3"
+        style={{ paddingTop: "max(env(safe-area-inset-top, 0px), 12px)" }}
+      >
         <button
           type="button"
           onClick={onClose}
