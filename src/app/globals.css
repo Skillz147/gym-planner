@@ -98,13 +98,13 @@ html {
 }
 
 @utility app-shell {
-  /* svh stays stable when the chat keyboard opens (dvh shrinks and can leave the tab bar stuck high) */
+  /* lvh = full screen height. svh was shrinking the shell and lifting the tab bar. */
   min-height: 100vh;
   min-height: 100dvh;
-  min-height: 100svh;
+  min-height: 100lvh;
   height: 100vh;
   height: 100dvh;
-  height: 100svh;
+  height: 100lvh;
   display: flex;
   flex-direction: column;
   overflow: hidden;

@@ -41,9 +41,13 @@
   margin: 0;
   border-top: 1px solid var(--border);
   background: var(--background);
-  /* Lift icons/labels above the home indicator + bottom corner radius */
+  /* Keep labels clear of home indicator / corner radius (ace7c4e) */
   padding-bottom: constant(safe-area-inset-bottom);
   padding-bottom: env(safe-area-inset-bottom, 0px);
+  /* Own compositor layer so iOS visual-viewport jitter doesn't leave it stuck high */
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
 
 .gp-tabbar__row {
