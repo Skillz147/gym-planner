@@ -186,7 +186,13 @@ export function AppViews() {
           />
         )}
 
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div
+          className={
+            hideChrome
+              ? "min-h-0 flex-1 overflow-y-auto"
+              : "gp-main--with-tabbar min-h-0 flex-1 overflow-y-auto"
+          }
+        >
           {tab === "home" && (
             <HomeView
               guest={guest}

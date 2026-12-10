@@ -83,17 +83,13 @@ select {
   animation: step-in 0.35s ease-out;
 }
 /*
- * App chrome.
- * --app-height / --app-top come from AppViewport (visualViewport), because
- * iOS 100dvh + position:fixed; inset:0 leave a dead strip under the tab bar.
+ * App shell only. Header/tab bar live in app-chrome.css as unique gp-* rules.
  */
 :root {
   --sat: env(safe-area-inset-top, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
   --sal: env(safe-area-inset-left, 0px);
   --sar: env(safe-area-inset-right, 0px);
-  --app-height: 100dvh;
-  --app-top: 0px;
 }
 
 html {
@@ -102,21 +98,10 @@ html {
 
 @utility app-shell {
   position: fixed;
-  top: var(--app-top);
-  left: 0;
-  right: 0;
-  height: var(--app-height);
+  inset: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-}
-
-.app-header {
-  padding-top: env(safe-area-inset-top, 0px);
-}
-
-.app-tabbar {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 @utility pt-safe {
@@ -129,10 +114,6 @@ html {
 
 @utility pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
-}
-
-@utility bottom-above-tabbar {
-  bottom: calc(3rem + env(safe-area-inset-bottom, 0px) + 0.75rem);
 }
 
 @utility page-safe {

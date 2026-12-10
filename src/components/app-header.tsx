@@ -2,7 +2,7 @@
 
 import { Settings, Trophy, UtensilsCrossed } from "lucide-react";
 import { GymPlannerLogo } from "./brand/gym-planner-logo";
-import { cn } from "@/lib/utils";
+import "./app-chrome.css";
 
 function HeaderIconButton({
   label,
@@ -20,10 +20,21 @@ function HeaderIconButton({
       type="button"
       onClick={onClick}
       aria-label={label}
-      className={cn(
-        "relative inline-flex size-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-        active && "text-primary",
-      )}
+      className="gp-header__icon-btn"
+      data-active={active ? "true" : undefined}
+      style={{
+        position: "relative",
+        display: "inline-flex",
+        width: "2.5rem",
+        height: "2.5rem",
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: "9999px",
+        border: 0,
+        background: "transparent",
+        color: active ? "var(--primary)" : "var(--muted-foreground)",
+        cursor: "pointer",
+      }}
     >
       {children}
     </button>
@@ -46,10 +57,10 @@ export function AppHeader({
   hasDietPlan?: boolean;
 }) {
   return (
-    <header className="app-header shrink-0 border-b border-border bg-background">
-      <div className="mx-auto flex h-12 w-full max-w-lg items-center justify-between gap-2 px-3">
+    <header className="gp-header">
+      <div className="gp-header__row">
         <GymPlannerLogo size="sm" variant="color" />
-        <div className="flex items-center gap-0.5">
+        <div className="gp-header__actions">
           <HeaderIconButton
             label="Weekly diet"
             onClick={onOpenDiet}
@@ -57,19 +68,66 @@ export function AppHeader({
           >
             <UtensilsCrossed className="size-5" />
             {hasDietPlan ? (
-              <span className="absolute right-2 top-2 size-1.5 rounded-full bg-primary" />
+              <span
+                style={{
+                  position: "absolute",
+                  right: 8,
+                  top: 8,
+                  width: 6,
+                  height: 6,
+                  borderRadius: 9999,
+                  background: "var(--primary)",
+                }}
+              />
             ) : null}
           </HeaderIconButton>
           <button
             type="button"
             onClick={onOpenRewards}
             aria-label="Trophies"
-            className="relative inline-flex h-10 items-center gap-1 rounded-full px-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            style={{
+              position: "relative",
+              display: "inline-flex",
+              height: "2.5rem",
+              alignItems: "center",
+              gap: 4,
+              borderRadius: 9999,
+              border: 0,
+              paddingInline: 8,
+              background: "transparent",
+              color: "var(--muted-foreground)",
+              cursor: "pointer",
+            }}
           >
             <Trophy className="size-5" />
-            <span className="text-xs font-semibold tabular-nums">{prestige}</span>
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 600,
+                fontVariantNumeric: "tabular-nums",
+              }}
+            >
+              {prestige}
+            </span>
             {trophyCount > 0 ? (
-              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+              <span
+                style={{
+                  position: "absolute",
+                  right: -2,
+                  top: -2,
+                  display: "flex",
+                  minWidth: 16,
+                  height: 16,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderRadius: 9999,
+                  paddingInline: 4,
+                  background: "var(--primary)",
+                  color: "var(--primary-foreground)",
+                  fontSize: 10,
+                  fontWeight: 700,
+                }}
+              >
                 {trophyCount}
               </span>
             ) : null}

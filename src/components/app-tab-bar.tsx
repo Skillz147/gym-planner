@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import type { LucideIcon } from "lucide-react";
 import { Calendar, ClipboardList, Home, Wrench } from "lucide-react";
-import { cn } from "@/lib/utils";
+import "./app-chrome.css";
 
 export type AppTabId = "home" | "schedule" | "log" | "equipment";
 
@@ -20,26 +22,27 @@ export function AppTabBar({
   tab: AppTabId | "settings";
   onChange: (tab: AppTabId) => void;
 }) {
-  return (
-    <nav
-      aria-label="Main"
-      className="app-tabbar shrink-0 border-t border-border bg-background"
-    >
-      <div className="mx-auto grid h-12 w-full max-w-lg grid-cols-4">
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const bar = (
+    <nav className="gp-tabbar" aria-label="Main">
+      <div className="gp-tabbar__row">
         {TABS.map(({ id, label, Icon }) => {
           const active = tab === id;
           return (
             <button
               key={id}
               type="button"
+              className="gp-tabbar__btn"
+              data-active={active ? "true" : "false"}
               onClick={() => onChange(id)}
-              className={cn(
-                "flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium",
-                active ? "text-primary" : "text-muted-foreground",
-              )}
             >
               <Icon
-                className="size-5"
+                className="gp-tabbar__icon"
                 strokeWidth={active ? 2.25 : 1.75}
                 aria-hidden
               />
@@ -50,4 +53,8 @@ export function AppTabBar({
       </div>
     </nav>
   );
+
+  /* Portal to <body> so no app-shell / overflow ancestor can offset fixed. */
+  if (!mounted) return null;
+  return createPortal(bar, document.body);
 }

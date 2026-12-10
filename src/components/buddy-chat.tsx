@@ -270,7 +270,7 @@ export function BuddyWidget() {
             setWidgetOpen(true);
           }}
           className={cn(
-            "fixed bottom-above-tabbar right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/25 transition-transform hover:scale-105",
+            "gp-float-above-tabbar fixed right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/25 transition-transform hover:scale-105",
             streaming &&
               "ring-2 ring-primary/40 ring-offset-2 ring-offset-background",
           )}

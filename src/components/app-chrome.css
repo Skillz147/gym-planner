@@ -1,0 +1,92 @@
+/*
+ * Gym Planner chrome — unique selectors only (gp-*).
+ * Do not reuse Tailwind utilities like pb-safe / app-tabbar here.
+ */
+
+.gp-header {
+  position: relative;
+  z-index: 40;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.gp-header__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  height: 3rem;
+  width: 100%;
+  max-width: 32rem;
+  margin-inline: auto;
+  padding-inline: 0.75rem;
+}
+
+.gp-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+/* Fixed to the real viewport bottom — not the app flex shell. */
+.gp-tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  margin: 0;
+  border-top: 1px solid var(--border);
+  background: var(--background);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  /* Keep paint above iOS compositor quirks */
+  transform: translate3d(0, 0, 0);
+}
+
+.gp-tabbar__row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  height: 3rem;
+  width: 100%;
+  max-width: 32rem;
+  margin-inline: auto;
+}
+
+.gp-tabbar__btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.gp-tabbar__btn[data-active="true"] {
+  color: var(--primary);
+}
+
+.gp-tabbar__icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+}
+
+/* Scroll area clears the fixed tab bar (3rem row + home indicator). */
+.gp-main--with-tabbar {
+  padding-bottom: calc(3rem + env(safe-area-inset-bottom, 0px) + 0.75rem);
+}
+
+/* FAB / prompts sit just above the fixed tab bar. */
+.gp-float-above-tabbar {
+  bottom: calc(3rem + env(safe-area-inset-bottom, 0px) + 0.75rem);
+}
