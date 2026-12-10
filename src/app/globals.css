@@ -85,21 +85,17 @@ select {
 /*
  * Safe areas (iPhone notch / Dynamic Island / home indicator).
  * App shell is position:fixed; inset:0 so viewport-fit=cover fills the real screen.
- * Bottom nav: only the real inset under the labels — no extra floor that floats
- * the icons halfway up the screen.
+ * Tab bar is in normal flex flow (not position:fixed) so iOS cannot float it up.
+ * Only env(safe-area-inset-bottom) pads under the labels for the home indicator.
  */
 :root {
   --sat: env(safe-area-inset-top, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
   --sal: env(safe-area-inset-left, 0px);
   --sar: env(safe-area-inset-right, 0px);
-  /* Compact icon + label row (matches typical iOS tab bar content). */
   --tabbar-content-h: 3rem;
-  /* Exactly the home-indicator inset — nothing more. */
-  --tabbar-safe-bottom: var(--sab);
-  --tabbar-h: calc(var(--tabbar-content-h) + var(--tabbar-safe-bottom));
+  --tabbar-h: calc(var(--tabbar-content-h) + var(--sab));
   --header-h: 3rem;
-  --header-safe-top: var(--sat);
 }
 
 html {
@@ -112,28 +108,23 @@ html {
 }
 
 @utility pt-safe {
-  padding-top: var(--header-safe-top);
+  padding-top: var(--sat);
 }
 @utility top-safe {
   top: var(--sat);
 }
 
 @utility pb-safe {
-  padding-bottom: var(--tabbar-safe-bottom);
+  padding-bottom: var(--sab);
 }
 
-/* Scroll areas that sit above the bottom tab bar. */
-@utility pb-tabbar {
-  padding-bottom: calc(var(--tabbar-h) + 1rem);
-}
-
-/* Floating controls (buddy button, prompts) above the bottom tab bar. */
+/* Floating controls (buddy button, prompts) above the in-flow tab bar. */
 @utility bottom-above-tabbar {
   bottom: calc(var(--tabbar-h) + 0.75rem);
 }
 
 /* Full-screen pages (about, legal, earn) that scroll on their own. */
 @utility page-safe {
-  padding-top: calc(var(--header-safe-top) + 2rem);
-  padding-bottom: calc(var(--tabbar-safe-bottom) + 2rem);
+  padding-top: calc(var(--sat) + 2rem);
+  padding-bottom: calc(var(--sab) + 2rem);
 }

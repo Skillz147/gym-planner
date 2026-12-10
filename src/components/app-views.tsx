@@ -194,7 +194,7 @@ export function AppViews() {
       />
     )}
   <div className="flex min-h-0 flex-1 flex-col">
-    <div className={cn("flex-1 overflow-y-auto", !hideChrome && "pb-tabbar")}>
+    <div className={cn("min-h-0 flex-1 overflow-y-auto", !hideChrome && "pb-4")}>
       {tab === "home" && (
         <HomeView
           guest={guest}
@@ -287,43 +287,43 @@ export function AppViews() {
     )}
     {!hideChrome && <BuddyWidget />}
     {!hideChrome && (
-    <nav
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-border/80 bg-background/95 backdrop-blur-md pb-safe"
-      aria-label="Main"
-    >
-      <div className="mx-auto flex h-[var(--tabbar-content-h)] max-w-lg items-stretch px-1">
-        {(
-          [
-            ["home", "Home", Home],
-            ["schedule", "Schedule", Calendar],
-            ["log", "Log", ClipboardList],
-            ["equipment", "Gears", Wrench],
-          ] as const
-        ).map(([id, label, Icon]) => {
-          const active = tab === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setTab(id)}
-              className={cn(
-                "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-medium leading-none",
-                active
-                  ? "bg-primary/15 text-primary"
-                  : "text-muted-foreground",
-              )}
-            >
-              <Icon
-                className="h-[22px] w-[22px] shrink-0"
-                strokeWidth={active ? 2.25 : 1.75}
-                aria-hidden
-              />
-              <span className="truncate">{label}</span>
-            </button>
-          );
-        })}
-      </div>
-    </nav>
+      <nav
+        className="z-30 shrink-0 border-t border-border/80 bg-background/95 backdrop-blur-md pb-safe"
+        aria-label="Main"
+      >
+        <div className="mx-auto flex h-[var(--tabbar-content-h)] w-full max-w-lg items-stretch px-1">
+          {(
+            [
+              ["home", "Home", Home],
+              ["schedule", "Schedule", Calendar],
+              ["log", "Log", ClipboardList],
+              ["equipment", "Gears", Wrench],
+            ] as const
+          ).map(([id, label, Icon]) => {
+            const active = tab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setTab(id)}
+                className={cn(
+                  "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-medium leading-none",
+                  active
+                    ? "bg-primary/15 text-primary"
+                    : "text-muted-foreground",
+                )}
+              >
+                <Icon
+                  className="h-[22px] w-[22px] shrink-0"
+                  strokeWidth={active ? 2.25 : 1.75}
+                  aria-hidden
+                />
+                <span className="truncate">{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     )}
   </div>
   </div>
