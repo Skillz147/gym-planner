@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildCuratedProgram, weeklySets } from "./generator";
 import { EXERCISE_BY_ID, equipmentForAccess, exerciseFits } from "./library";
 import { deloadStatus, nextTargetFor, sessionFeedbackRules } from "./progression";
-import { validateAiProgram } from "./ai-plan";
+import { extractJson, validateAiProgram } from "./ai-plan";
 import { chooseSplit } from "./rules";
 import type { LoggedSession, ProgramExercise, TrainingProfile } from "./types";
 import { buildCoachSlots, DEFAULT_REMINDER_PREFS } from "@/lib/coach-notifications";
@@ -211,6 +211,14 @@ describe("AI plan validation", () => {
         expect(e.rest_seconds).toBeGreaterThanOrEqual(30);
       }
     }
+  });
+
+  it("salvages complete days from a cut-off reply", () => {
+    const raw =
+      'Sure! {"name":"X","days":[{"label":"A","exercises":[{"id":"ex-bench","sets":3,"reps":[6,10]},]},' +
+      '{"label":"B","exercises":[{"id":"ex-squat","sets":3,"reps":[6,10]}]},{"label":"C","exercises":[{"id":"ex-row';
+    const out = extractJson(raw) as { days: { label: string }[] };
+    expect(out.days.map((d) => d.label)).toEqual(["A", "B"]);
   });
 
   it("rejects junk", () => {

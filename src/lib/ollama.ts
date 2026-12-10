@@ -114,7 +114,7 @@ export async function ollamaVisionIdentify(
 /** Non-streaming JSON completion (structured planners). Throws on failure. */
 export async function ollamaChatJson(
   messages: { role: string; content: string }[],
-  options?: { model?: string; temperature?: number; expectKey?: string },
+  options?: { model?: string; temperature?: number; expectKey?: string; numPredict?: number },
 ): Promise<string> {
   if (!isOllamaConfigured()) throw new Error("ai-unavailable");
   const expectKey = options?.expectKey ?? "days";
@@ -130,7 +130,10 @@ export async function ollamaChatJson(
       model,
       messages,
       stream: false,
-      options: { temperature: options?.temperature ?? 0.6 },
+      options: {
+        temperature: options?.temperature ?? 0.6,
+        ...(options?.numPredict ? { num_predict: options.numPredict } : {}),
+      },
       ...extra,
     });
     if (!res.ok) {
@@ -142,6 +145,9 @@ export async function ollamaChatJson(
       done_reason?: string;
     };
     const content = json.message?.content ?? "";
+    if (json.done_reason === "length") {
+      console.warn("[ollama] reply hit the length limit", content.length);
+    }
     if (content.includes("{")) return content;
     const thinking = json.message?.thinking ?? "";
     if (thinking.includes(`"${expectKey}"`)) return thinking;

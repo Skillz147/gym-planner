@@ -63,11 +63,62 @@ export const aiProgramSchema = z.object({
   tips: z.array(z.string()).optional(),
 });
 
+/**
+ * Parse the model's JSON. Tolerates markdown fences, trailing commas and a
+ * reply cut off mid-way (keeps every complete day).
+ */
 export function extractJson(text: string): unknown {
   const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  if (start < 0 || end <= start) throw new Error("no json");
-  return JSON.parse(text.slice(start, end + 1));
+  if (start < 0) throw new Error("no json");
+  const body = text.slice(start);
+  const end = body.lastIndexOf("}");
+  const tries: string[] = [];
+  if (end > 0) {
+    tries.push(body.slice(0, end + 1));
+    tries.push(body.slice(0, end + 1).replace(/,\s*([}\]])/g, "$1"));
+  }
+  for (const t of tries) {
+    try {
+      return JSON.parse(t);
+    } catch {
+      /* try next */
+    }
+  }
+  const salvaged = salvageDays(body);
+  if (salvaged) return salvaged;
+  throw new Error("no json");
+}
+
+/** Close a truncated {"name":..,"days":[{..},{..},{.. reply after the last whole day. */
+function salvageDays(body: string): unknown | null {
+  const stack: string[] = [];
+  let inStr = false;
+  let esc = false;
+  let lastDayEnd = -1;
+  for (let i = 0; i < body.length; i++) {
+    const c = body[i]!;
+    if (inStr) {
+      if (esc) esc = false;
+      else if (c === "\\") esc = true;
+      else if (c === '"') inStr = false;
+      continue;
+    }
+    if (c === '"') inStr = true;
+    else if (c === "{" || c === "[") stack.push(c);
+    else if (c === "}" || c === "]") {
+      stack.pop();
+      // closed an object sitting directly inside the root's "days" array
+      if (c === "}" && stack.length === 2 && stack[0] === "{" && stack[1] === "[") lastDayEnd = i;
+    }
+  }
+  if (lastDayEnd < 0) return null;
+  const candidate = `${body.slice(0, lastDayEnd + 1)}]}`.replace(/,\s*([}\]])/g, "$1");
+  try {
+    const parsed = JSON.parse(candidate) as { days?: unknown[] };
+    return Array.isArray(parsed.days) && parsed.days.length ? parsed : null;
+  } catch {
+    return null;
+  }
 }
 
 function librarySlice(profile: TrainingProfile): string {
@@ -123,6 +174,7 @@ export function buildTrainingMessages(input: {
     "- reps is [min,max]. For timed exercises reps are seconds (e.g. [30,45]; brisk walk [600,900]).",
     "- rest is seconds between sets. rir is target reps in reserve (0–4).",
     "- Respect injuries: prefer injury-friendly moves; never load painful patterns.",
+    "- Keep it compact: warmup ≤ 20 words, note ≤ 6 words (or omit), 2–4 rationale lines ≤ 20 words each.",
     "- Reply with JSON only, no markdown:",
     '{"name":"...","days":[{"label":"Upper A","focus":"Chest · Back · Shoulders","warmup":"one or two sentences","exercises":[{"id":"ex-...","sets":3,"reps":[8,12],"rest":90,"rir":2,"note":"optional short cue"}]}],"rationale":["2–4 short lines on why this plan fits them"],"tips":["2–3 short coaching tips"]}',
   ].join("\n");
@@ -361,8 +413,10 @@ export function buildFeedbackMessages(input: {
   const system = [
     "You are a personal trainer writing a short post-workout review in a phone app.",
     `Tone: ${tone}`,
-    "Use ONLY the facts given. Do not invent weights, reps or exercises. Do not change the adjustments — explain them.",
-    "headline: one line, max ~70 characters. message: 2–3 short sentences: what went well, the key change for next time, and one recovery cue (sleep, protein, steps).",
+    "Use ONLY the facts given. Do not invent weights, reps or exercises. Name exercises exactly as written (never abbreviate or rename them). Do not change the adjustments — explain them.",
+    "Write like a human coach texting: plain words, no lists of numbers, no jargon like e1RM.",
+    "headline: one line, max ~60 characters, about the session as a whole. message: 2–3 short sentences: what went well, the key change for next time, and one recovery cue (sleep, protein, or a walk).",
+    "Use the athlete's name at most once.",
     'Reply with JSON only: {"headline":"...","message":"...","tips":["optional short tip"]}',
   ].join("\n");
   const user = [

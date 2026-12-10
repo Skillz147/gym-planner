@@ -44,13 +44,19 @@ export async function POST(request: Request) {
   try {
     const raw = await ollamaChatJson(
       buildTrainingMessages({ profile, request: body.request?.trim() || undefined }),
-      { temperature: 0.5 },
+      { temperature: 0.5, numPredict: 8192 },
     );
     let json: unknown;
     try {
       json = extractJson(raw);
     } catch {
-      console.warn("[training] AI reply had no JSON:", raw.slice(0, 300));
+      console.warn(
+        "[training] AI reply had no JSON:",
+        raw.length,
+        raw.slice(0, 160),
+        "…",
+        raw.slice(-200),
+      );
       return Response.json({ program: curated() });
     }
     const validated = validateAiProgram({ json, profile, seed });
