@@ -52,7 +52,7 @@ export async function generateMetadata({
 
 function EarnFallback() {
   return (
-    <article className="overflow-y-auto px-5 py-8 text-foreground">
+    <article className="page-safe flex-1 overflow-y-auto px-5 text-foreground">
       <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
         Trophy earn sheet
       </p>
@@ -90,7 +90,7 @@ async function EarnTrophyContent({ params, searchParams }: PageProps) {
   };
 
   return (
-    <article className="overflow-y-auto px-5 py-8 text-foreground">
+    <article className="page-safe flex-1 overflow-y-auto px-5 text-foreground">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

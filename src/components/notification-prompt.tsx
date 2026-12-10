@@ -41,7 +41,7 @@ export function NotificationPrompt() {
   }
 
   return (
-    <div className="fixed inset-x-0 bottom-[4.75rem] z-50 mx-auto w-full max-w-lg px-3">
+    <div className="fixed inset-x-0 bottom-above-tabbar z-50 mx-auto w-full max-w-lg px-3">
       <div className="rounded-3xl border border-border bg-card p-4 shadow-[0_-8px_40px_rgba(0,0,0,0.35)]">
         <div className="flex gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary">

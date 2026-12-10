@@ -24,7 +24,7 @@ import { AppHeader } from "./app-header";
 import { GymPlannerLogo } from "./brand/gym-planner-logo";
 import { useApp } from "./providers/app-provider";
 import { BuddyChatProvider } from "./providers/buddy-chat-provider";
-import { BuddyWidget, requestOpenTrainerChat } from "./buddy-chat";
+import { BuddyWidget } from "./buddy-chat";
 import { NotConfigured } from "./ui/not-configured";
 import { cn } from "@/lib/utils";
 import { formatInTimezone } from "@/lib/timezone";
@@ -168,7 +168,6 @@ export function AppViews() {
         initialName={guest.profile.display_name}
         onComplete={async (profile) => {
           await saveBuddyProfile(profile);
-          requestOpenTrainerChat();
           await refreshGuest();
           setTab("home");
         }}
@@ -182,7 +181,7 @@ export function AppViews() {
 
   return (
   <BuddyChatProvider>
-  <div className="flex h-dvh flex-1 flex-col overflow-hidden">
+  <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
     {!hideChrome && (
       <AppHeader
         onSignIn={() => setTab("settings")}
@@ -194,8 +193,8 @@ export function AppViews() {
         hasDietPlan={Boolean(guest.dietPlan)}
       />
     )}
-  <div className={cn("flex min-h-0 flex-1 flex-col", !hideChrome && "pb-20")}>
-    <div className="flex-1 overflow-y-auto">
+  <div className={cn("flex min-h-0 flex-1 flex-col", !hideChrome && "pb-[calc(var(--tabbar-h)+var(--sab))]")}>
+    <div className={cn("flex-1 overflow-y-auto", !hideChrome && "pb-20")}>
       {tab === "home" && (
         <HomeView
           guest={guest}
@@ -288,7 +287,7 @@ export function AppViews() {
     )}
     {!hideChrome && <BuddyWidget />}
     {!hideChrome && (
-    <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-border/80 bg-background/92 backdrop-blur-md">
+    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border/80 bg-background pb-safe">
       <div className="mx-auto flex max-w-lg">
         {(
           [

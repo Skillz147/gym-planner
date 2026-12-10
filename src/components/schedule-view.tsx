@@ -274,7 +274,7 @@ function SessionDetailSheet({
           </button>
         </div>
 
-        <div className="overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-1">
+        <div className="overflow-y-auto px-5 pb-[max(1.25rem,var(--sab))] pt-1">
           <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
             <ListChecks className="h-3.5 w-3.5" aria-hidden />
             {rows.length} exercise{rows.length === 1 ? "" : "s"}

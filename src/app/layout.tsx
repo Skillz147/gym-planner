@@ -124,7 +124,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} ${barlowCondensed.variable} h-full`}
     >
-      <body className="flex h-dvh flex-col overflow-hidden bg-background text-foreground font-sans antialiased">
+      <body className="app-shell flex flex-col overflow-hidden bg-background text-foreground font-sans antialiased">
         <JsonLd />
         <ThemeScript />
         <AppProvider flags={flags}>

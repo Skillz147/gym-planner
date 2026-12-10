@@ -42,7 +42,7 @@ export function AuthNotice() {
   return (
     <div
       role="status"
-      className="fixed inset-x-0 top-3 z-50 mx-auto flex w-full max-w-lg px-3"
+      className="fixed inset-x-0 top-[calc(var(--sat)+0.75rem)] z-50 mx-auto flex w-full max-w-lg px-3"
     >
       <div className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-sm shadow-lg">
         <Icon

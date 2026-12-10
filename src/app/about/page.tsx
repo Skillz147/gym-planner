@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 
 export default function AboutPage() {
   return (
-    <article className="overflow-y-auto px-5 py-8 text-foreground">
+    <article className="page-safe flex-1 overflow-y-auto px-5 text-foreground">
       <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
         {siteConfig.name}
       </p>

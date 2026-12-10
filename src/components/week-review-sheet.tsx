@@ -50,7 +50,7 @@ export function WeekReviewSheet({
           </button>
         </div>
 
-        <div className="overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <div className="overflow-y-auto px-5 pb-[max(1.25rem,var(--sab))]">
           <p className="text-sm leading-relaxed text-muted-foreground">
             {review.summary}
           </p>

@@ -23,7 +23,7 @@ export function AppHeader({
   hasDietPlan?: boolean;
 }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-border/80 bg-background/90 backdrop-blur-md">
+    <header className="sticky top-0 z-40 shrink-0 border-b border-border/80 bg-background pt-safe">
       <div className="mx-auto flex max-w-lg items-center justify-between gap-3 px-4 py-3">
         <GymPlannerLogo size="sm" variant="color" />
         <div className="flex items-center gap-1.5">

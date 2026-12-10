@@ -82,3 +82,56 @@ select {
 .animate-step-in {
   animation: step-in 0.35s ease-out;
 }
+/*
+ * Safe areas (iPhone notch / Dynamic Island / home indicator).
+ * The app shell is pinned with position:fixed; inset:0 instead of a dvh height:
+ * in installed iOS PWAs with viewport-fit=cover, 100dvh can be shorter than the
+ * screen, which left a gap under the bottom nav and let content slide under the
+ * status bar. A fixed box anchored to all four edges fills the real screen.
+ */
+:root {
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  /* Bottom tab bar content height (icon + label + vertical padding). */
+  --tabbar-h: 3.5rem;
+}
+
+html {
+  background-color: var(--background);
+}
+
+@utility app-shell {
+  position: fixed;
+  inset: 0;
+}
+
+/* Top inset for headers / page tops. */
+@utility pt-safe {
+  padding-top: var(--sat);
+}
+@utility top-safe {
+  top: var(--sat);
+}
+
+/* Bottom inset for footers / bottom sheets (applied once). */
+@utility pb-safe {
+  padding-bottom: var(--sab);
+}
+
+/* Scroll areas that sit above the bottom tab bar. */
+@utility pb-tabbar {
+  padding-bottom: calc(var(--tabbar-h) + var(--sab) + 1rem);
+}
+
+/* Floating controls (buddy button, prompts) that sit above the bottom tab bar. */
+@utility bottom-above-tabbar {
+  bottom: calc(var(--tabbar-h) + var(--sab) + 0.75rem);
+}
+
+/* Full-screen pages (about, legal, earn) that scroll on their own. */
+@utility page-safe {
+  padding-top: calc(var(--sat) + 2rem);
+  padding-bottom: calc(var(--sab) + 2rem);
+}

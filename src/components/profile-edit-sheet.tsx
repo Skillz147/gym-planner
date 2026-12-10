@@ -162,7 +162,7 @@ export function ProfileEditSheet({
           </button>
         </div>
 
-        <div className="space-y-3 overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2">
+        <div className="space-y-3 overflow-y-auto px-5 pb-[max(1.25rem,var(--sab))] pt-2">
           <label className="block text-sm">
             Trainer name
             <input

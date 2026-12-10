@@ -226,73 +226,22 @@ function TypingRow() {
 
 const OPEN_TRAINER_FLAG = "gym-planner-open-trainer";
 const OPEN_TRAINER_PROMPT = "gym-planner-open-trainer-prompt";
-const OPEN_TRAINER_EVENT = "gym-planner-open-trainer";
-
-/** Open floating trainer; optional prompt auto-sends once. */
-export function requestOpenTrainerChat(prompt?: string) {
-  const trimmed = prompt?.trim() || "";
-  try {
-    sessionStorage.setItem(OPEN_TRAINER_FLAG, "1");
-    if (trimmed) {
-      sessionStorage.setItem(OPEN_TRAINER_PROMPT, trimmed);
-    } else {
-      sessionStorage.removeItem(OPEN_TRAINER_PROMPT);
-    }
-  } catch {
-    /* ignore */
-  }
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(
-      new CustomEvent(OPEN_TRAINER_EVENT, {
-        detail: { prompt: trimmed || null },
-      }),
-    );
-  }
-}
 
 /** Floating trainer chat — primary entry (no nav tab). */
 export function BuddyWidget() {
-  const { streaming, unread, widgetOpen, setWidgetOpen, clearUnread, send } =
+  const { streaming, unread, widgetOpen, setWidgetOpen, clearUnread } =
     useBuddyChat();
 
   useEffect(() => {
-    function openWithPrompt(prompt: string | null) {
-      try {
-        sessionStorage.removeItem(OPEN_TRAINER_FLAG);
-        sessionStorage.removeItem(OPEN_TRAINER_PROMPT);
-      } catch {
-        /* ignore */
-      }
-      clearUnread();
-      setWidgetOpen(true);
-      if (prompt) {
-        // Let the sheet unmount / chat panel mount first
-        window.setTimeout(() => {
-          void send(prompt);
-        }, 80);
-      }
-    }
-
-    function onOpenEvent(e: Event) {
-      const detail = (e as CustomEvent<{ prompt: string | null }>).detail;
-      openWithPrompt(detail?.prompt ?? null);
-    }
-
-    window.addEventListener(OPEN_TRAINER_EVENT, onOpenEvent);
-
+    // The chat only opens from a user tap. Drop any "open trainer" request that an
+    // older version stored (e.g. after onboarding) so it can't pop the chat open.
     try {
-      if (sessionStorage.getItem(OPEN_TRAINER_FLAG) === "1") {
-        const prompt = sessionStorage.getItem(OPEN_TRAINER_PROMPT);
-        openWithPrompt(prompt);
-      }
+      sessionStorage.removeItem(OPEN_TRAINER_FLAG);
+      sessionStorage.removeItem(OPEN_TRAINER_PROMPT);
     } catch {
       /* ignore */
     }
-
-    return () => {
-      window.removeEventListener(OPEN_TRAINER_EVENT, onOpenEvent);
-    };
-  }, [clearUnread, setWidgetOpen, send]);
+  }, []);
 
   return (
     <>
@@ -304,7 +253,7 @@ export function BuddyWidget() {
             aria-label="Close chat"
             onClick={() => setWidgetOpen(false)}
           />
-          <section className="absolute inset-x-0 bottom-0 z-20 flex h-[min(88dvh,720px)] w-full flex-col rounded-t-[1.75rem] bg-background px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-18px_50px_rgba(0,0,0,0.55)]">
+          <section className="absolute inset-x-0 bottom-0 z-20 flex h-[min(88dvh,720px)] w-full flex-col rounded-t-[1.75rem] bg-background px-4 pb-[max(0.75rem,var(--sab))] pt-3 shadow-[0_-18px_50px_rgba(0,0,0,0.55)]">
             <BuddyChatPanel
               compact
               onClose={() => setWidgetOpen(false)}
@@ -321,7 +270,7 @@ export function BuddyWidget() {
             setWidgetOpen(true);
           }}
           className={cn(
-            "fixed bottom-[4.75rem] right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/25 transition-transform hover:scale-105",
+            "fixed bottom-above-tabbar right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/25 transition-transform hover:scale-105",
             streaming &&
               "ring-2 ring-primary/40 ring-offset-2 ring-offset-background",
           )}

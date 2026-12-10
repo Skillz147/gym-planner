@@ -103,7 +103,7 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
         <div className="absolute inset-0 bg-gradient-to-b from-[#0b0f14]/70 via-[#0b0f14]/45 to-[#0b0f14]/85" />
       </div>
 
-      <header className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
+      <header className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-4 pt-[calc(var(--sat)+0.75rem)]">
         <GymPlannerLogo
           size="sm"
           variant="color"
@@ -235,7 +235,7 @@ export function OnboardingWizard({ onDone }: { onDone: () => void }) {
           )}
         </div>
 
-        <footer className="w-full shrink-0 border-t border-border px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <footer className="w-full shrink-0 border-t border-border px-5 py-3 pb-[calc(var(--sab)+0.75rem)]">
           <div
             className={cn(
               "grid w-full gap-2",

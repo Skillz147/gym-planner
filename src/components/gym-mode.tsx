@@ -196,7 +196,7 @@ export function GymMode({
 
   return (
     <div className="fixed inset-0 z-[60] mx-auto flex w-full max-w-lg flex-col bg-background">
-      <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+      <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-3 pt-[calc(var(--sat)+0.75rem)]">
         <button
           type="button"
           onClick={onClose}
@@ -224,7 +224,7 @@ export function GymMode({
       </header>
 
       {resting ? (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-6">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-6 pb-safe">
           <Timer className="h-10 w-10 text-primary" />
           <p className="text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground">
             Rest
@@ -244,7 +244,7 @@ export function GymMode({
           </button>
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-5">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-5 pb-[calc(var(--sab)+1.25rem)]">
           <div className="mb-4 flex items-center justify-between gap-2">
             <button
               type="button"

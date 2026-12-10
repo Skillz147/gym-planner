@@ -22,7 +22,7 @@ export function LegalPage({
   sections: LegalSection[];
 }) {
   return (
-    <article className="flex-1 overflow-y-auto px-5 py-8 text-foreground">
+    <article className="flex-1 page-safe flex-1 overflow-y-auto px-5 text-foreground">
       <Link
         href="/"
         className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"

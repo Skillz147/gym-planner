@@ -87,7 +87,7 @@ export function DietSheet({
           </button>
         </div>
 
-        <div className="space-y-3 overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-1">
+        <div className="space-y-3 overflow-y-auto px-5 pb-[max(1.25rem,var(--sab))] pt-1">
           {ensuring && !dietPlan ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               Building this week’s meals…

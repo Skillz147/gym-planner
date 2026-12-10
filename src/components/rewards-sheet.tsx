@@ -101,7 +101,7 @@ export function RewardsSheet({
           </button>
         </div>
 
-        <div className="overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2">
+        <div className="overflow-y-auto px-5 pb-[max(1.25rem,var(--sab))] pt-2">
           <p className="rounded-2xl bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
             Hard-earned only. No first-check-in medals. Streak trophies start at{" "}
             <span className="font-semibold text-foreground">7 days</span>. Miss a
