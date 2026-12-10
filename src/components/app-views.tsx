@@ -238,6 +238,7 @@ export function AppViews() {
           </div>
         </div>
 
+        <ViewportStability />
         <NotificationPrompt />
         <AppUpdatePrompt />
         <AuthNotice />
