@@ -2,7 +2,8 @@
 
 import type { GuestPlan, GuestStore, GuestWorkoutSession } from "@/lib/guest/types";
 import { EXERCISE_BY_ID } from "./library";
-import type { ResolvedProgram, SessionFeedback } from "./types";
+import type { QuickSessionPlan, QuickSessionRequest, ResolvedProgram, SessionFeedback } from "./types";
+import type { QuickSessionResult } from "./quick-session";
 
 const ATTEMPT_KEY = "gp-training-ai-attempt";
 const RETRY_MS = 6 * 60 * 60 * 1000;
@@ -133,4 +134,86 @@ export async function requestSessionFeedback(workoutId: string): Promise<GuestSt
   } catch {
     return null;
   }
+}
+
+export const QUICK_SESSION_EVENT = "gp:quick-session";
+
+/** Ask the app shell to open the Train-now picker or a ready session. */
+export function announceQuickSession(detail: { open: "picker" | "gym"; prefill?: Partial<QuickSessionRequest> }) {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(QUICK_SESSION_EVENT, { detail }));
+}
+
+/** Defaults for the Train-now picker from the profile. */
+export function quickDefaults(store: GuestStore): QuickSessionRequest {
+  return {
+    focus: [],
+    minutes: Math.max(20, Math.min(90, store.profile.session_length_minutes ?? 45)),
+    equipment_access:
+      store.profile.equipment_access ?? (store.profile.training_location === "home" ? "dumbbells" : "full_gym"),
+    training_location: store.profile.training_location ?? "gym",
+    partner: false,
+  };
+}
+
+/**
+ * Plan an on-demand session (coach-planned, rules when offline) and keep it
+ * on the device until it's done. Always returns a session.
+ */
+export async function requestQuickSession(input: QuickSessionRequest): Promise<{
+  store: GuestStore;
+  plan: QuickSessionPlan;
+}> {
+  const { loadGuestStore, saveQuickSession, trainingInputsFromStore } = await import("@/lib/guest/repository");
+  const { buildQuickSession, fatigueCheck, normalizeQuickFocus } = await import("./quick-session");
+  const { toLoggedSessions } = await import("./store");
+  const store = await loadGuestStore();
+  const { profile } = trainingInputsFromStore(store);
+  const focus = normalizeQuickFocus(input.focus);
+  const request: QuickSessionRequest = { ...input, focus, minutes: Math.max(15, Math.min(120, Math.round(input.minutes))) };
+  const history = toLoggedSessions(store.workouts);
+  const fatigue = fatigueCheck(history, focus);
+  const known = [...new Set(store.workouts.flatMap((w) => w.sets.map((s) => s.exercise_id)))]
+    .filter((id) => EXERCISE_BY_ID.has(id))
+    .slice(0, 60);
+
+  let result: QuickSessionResult | null = null;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 75_000);
+    const res = await fetch("/api/training/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ profile, request, fatigue, known }),
+      signal: ctrl.signal,
+    });
+    clearTimeout(timer);
+    if (res.ok) {
+      const json = (await res.json()) as { session?: QuickSessionResult };
+      const s = json.session;
+      if (s?.exercises?.length && s.exercises.every((e) => EXERCISE_BY_ID.has(e.exercise_id))) result = s;
+    }
+  } catch {
+    /* offline / slow — plan on the device */
+  }
+  result ??= buildQuickSession({ profile, request, fatigue, known, seed: `${Date.now()}` });
+
+  const plan: QuickSessionPlan = {
+    id: crypto.randomUUID(),
+    created_at: new Date().toISOString(),
+    source: result.source,
+    label: result.label,
+    focus,
+    minutes: request.minutes,
+    partner: request.partner,
+    equipment_access: request.equipment_access,
+    training_location: request.training_location,
+    warmup: result.warmup,
+    exercises: result.exercises,
+    est_minutes: result.est_minutes,
+    notes: result.notes,
+    fatigue: result.fatigue,
+  };
+  const next = await saveQuickSession(plan);
+  return { store: next, plan };
 }

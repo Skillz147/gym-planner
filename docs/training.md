@@ -107,3 +107,21 @@ when the app is closed. Toggles map onto `notification_preferences` columns.
 - WHO. *Guidelines on physical activity and sedentary behaviour.* 2020.
 
 General fitness guidance, not medical advice.
+
+## Train now (on-demand sessions)
+
+| Piece | Where |
+| --- | --- |
+| Rules builder, AI prompt/validation, fatigue check, chat intent | `src/lib/training/quick-session.ts` |
+| API (AI → validate → rules fallback) | `POST /api/training/session` |
+| Picker sheet + Home/Schedule card | `src/components/train-now-sheet.tsx` |
+| Gym Mode target | `quickSessionTarget()` in `src/lib/session-workout.ts` |
+| Easing the next planned session | `extraSessionAdjustment()` in `src/lib/training/store.ts` |
+
+- Focus chips (chest, shoulders, back, arms, legs, glutes, core, full body; max 3) map to movement slots: mains first, then secondary compounds, then isolation, round-robin across the chosen areas.
+- Equipment/location default to the profile; picking a different place ignores the saved gym inventory for that session.
+- Time fit uses the same estimate as programs. With a partner, each rest is at least the partner's working set (alternating sets).
+- Targets come from the progression engine (last weights/reps per exercise), so known lifts start at the athlete's real loads.
+- Fatigue: focus muscles with ≥3 hard sets in the last 48 h are flagged; those lifts get one fewer set and +1 RIR, but the session is still built.
+- AI replies must use library ids, are swapped for safe alternatives when equipment/injury rules fail, must cover every requested area (topped up from the rules session) and be mostly on target, else the rules session is used. The device also falls back to the rules builder offline.
+- Logged as an extra session (`workout.extra`): feeds progression, adherence, history and the coach review. A planned session within 48 h that hits the same primary muscles (≥3 sets) is eased — one fewer set and +1 RIR on those lifts — with the reason shown in Log, Schedule and Gym Mode.

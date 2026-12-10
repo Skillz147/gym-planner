@@ -13,6 +13,8 @@ import {
   useState,
 } from "react";
 import { stripBuddyActions } from "@/lib/buddy-actions";
+import { parseQuickIntent } from "@/lib/training/quick-session";
+import { announceQuickSession } from "@/lib/training/client";
 import {
   applyBuddyActions,
   syncBuddyNudgesToServiceWorker,
@@ -296,6 +298,19 @@ export function BuddyChatProvider({ children }: { children: React.ReactNode }) {
         }
 
         const { message, actions } = stripBuddyActions(acc);
+        // "Plan me a chest & shoulders session now, 45 min" — make sure it happens
+        // even when the reply forgot the action.
+        if (!actions.some((a) => a.type === "quick_session")) {
+          const intent = parseQuickIntent(content);
+          if (intent) {
+            actions.push({
+              type: "quick_session",
+              focus: intent.focus,
+              minutes: intent.minutes ?? undefined,
+              partner: intent.partner,
+            });
+          }
+        }
         setMessages((m) =>
           m.map((row) =>
             row.id === assistantId ? { ...row, content: message } : row,
@@ -310,6 +325,10 @@ export function BuddyChatProvider({ children }: { children: React.ReactNode }) {
           });
           setActionNotes(result.notes);
           if (result.needsRefresh) await refreshGuest();
+          if (result.quickReady) {
+            setWidgetOpen(false);
+            announceQuickSession({ open: "gym" });
+          }
         }
 
         if (!viewingRef.current) setUnread((u) => u + 1);

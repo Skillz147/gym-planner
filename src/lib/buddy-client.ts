@@ -202,10 +202,11 @@ export async function applyBuddyActions(
     travelMinutes?: number | null;
     trainerName?: string | null;
   },
-): Promise<{ notes: string[]; needsRefresh: boolean }> {
+): Promise<{ notes: string[]; needsRefresh: boolean; quickReady?: boolean }> {
   if (actions.length === 0) return { notes: [], needsRefresh: false };
   const notes: string[] = [];
   let needsRefresh = false;
+  let quickReady = false;
   const allowed = await ensureNotificationPermission();
   const reg = await getSw();
   const nudges = readBuddyNudges().filter((n) => new Date(n.fireAt) > new Date());
@@ -302,6 +303,35 @@ export async function applyBuddyActions(
       continue;
     }
 
+    if (action.type === "quick_session") {
+      const [{ requestQuickSession, quickDefaults }, { loadGuestStore }, { normalizeQuickFocus }] = await Promise.all([
+        import("@/lib/training/client"),
+        import("@/lib/guest/repository"),
+        import("@/lib/training/quick-session"),
+      ]);
+      const store = await loadGuestStore();
+      const base = quickDefaults(store);
+      const access = action.equipment_access ?? base.equipment_access;
+      const { plan } = await requestQuickSession({
+        ...base,
+        focus: normalizeQuickFocus(action.focus ?? []),
+        minutes: action.minutes ? Math.min(120, Math.max(15, Math.round(action.minutes))) : base.minutes,
+        partner: Boolean(action.partner),
+        equipment_access: access,
+        training_location:
+          action.equipment_access
+            ? access === "full_gym" || access === "basic_gym"
+              ? "gym"
+              : "home"
+            : base.training_location,
+        note: action.note?.slice(0, 200),
+      });
+      notes.push(`${plan.label} session ready — ${plan.exercises.length} lifts, about ${plan.est_minutes} min. Opening Gym Mode.`);
+      needsRefresh = true;
+      quickReady = true;
+      continue;
+    }
+
     if (action.type === "deload_week") {
       const { startDeloadWeek } = await import("@/lib/guest/repository");
       await startDeloadWeek(Math.min(10, Math.max(3, action.days ?? 7)));
@@ -387,7 +417,7 @@ export async function applyBuddyActions(
 
   writeBuddyNudges(nudges);
   await syncBuddyNudgesToServiceWorker(nudges);
-  return { notes, needsRefresh };
+  return { notes, needsRefresh, quickReady };
 }
 
 export async function syncBuddyNudgesToServiceWorker(nudges?: StoredNudge[]) {
@@ -400,6 +430,12 @@ export async function syncBuddyNudgesToServiceWorker(nudges?: StoredNudge[]) {
 }
 
 export const TRAINER_QUICK_PROMPTS = [
+  {
+    id: "now",
+    label: "Train now",
+    prompt:
+      "I want to train right now, outside my schedule. Ask which muscles and how long if I haven't said, then plan it with quick_session.",
+  },
   {
     id: "today",
     label: "Train me today",

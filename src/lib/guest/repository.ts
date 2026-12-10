@@ -30,10 +30,11 @@ import {
   toLoggedSessions,
   trainingFingerprint,
   trainingProfileFromStore,
+  extraSessionAdjustment,
 } from "@/lib/training/store";
-import type { ResolvedProgram, SessionFeedback } from "@/lib/training/types";
+import type { QuickSessionPlan, ResolvedProgram, SessionFeedback } from "@/lib/training/types";
 import { normalizeReminderPrefs, prefsToColumns, type ReminderPrefs } from "@/lib/coach-notifications";
-import { DEFAULT_TIMEZONE } from "@/lib/timezone";
+import { DEFAULT_TIMEZONE, formatInTimezone } from "@/lib/timezone";
 import { GUEST_STORE_KEY, idbGet, idbSet } from "./idb";
 import {
   normalizeEquipmentCategory,
@@ -819,7 +820,9 @@ export async function addGuestWorkout(workout: GuestWorkoutSession): Promise<{
               rir: e.rir ?? 2,
             })),
           }
-        : null,
+        : workout.extra
+          ? { label: workout.day_label ?? "Extra session", exercises: workout.extra.exercises }
+          : null,
       history: toLoggedSessions(store.workouts),
       ctx: {
         units: store.profile.units,
@@ -838,15 +841,60 @@ export async function addGuestWorkout(workout: GuestWorkoutSession): Promise<{
     const s = store.sessions.find((x) => x.id === workout.scheduled_session_id);
     if (s) s.status = "completed";
   }
+  let extraAdjusted = false;
+  if (workout.extra) {
+    if (store.quickSession) store.quickSession = null;
+    // Extra work counts: note it, and ease the next planned session that
+    // hits the same muscles within 48 h.
+    if (workout.feedback) {
+      workout.feedback.highlights = [
+        "Extra session — it counts toward this week's training.",
+        ...workout.feedback.highlights,
+      ].slice(0, 5);
+    }
+    const nextHit = nextEasedSession(store, workout);
+    if (nextHit && workout.feedback) {
+      workout.feedback.adjustments = [nextHit, ...workout.feedback.adjustments].slice(0, 5);
+      extraAdjusted = true;
+    }
+  }
   const newlyEarned = evaluateAndApplyTrophies(store);
   const systemChanged = syncTrainingSystem(store);
   await saveGuestStore(store);
   if (newlyEarned.length) await syncCheckInRemote(store);
-  if (systemChanged) {
+  if (systemChanged || extraAdjusted) {
     await syncSessionsRemote(store);
   }
   await syncProfileRemote(store);
   return { store, newlyEarned };
+}
+
+function nextEasedSession(store: GuestStore, workout: GuestWorkoutSession): string | null {
+  const done = new Date(workout.completed_at ?? workout.started_at).getTime();
+  const upcoming = store.sessions
+    .filter((s) => s.status === "planned" && !s.is_rest_day)
+    .filter((s) => {
+      const at = new Date(s.scheduled_at).getTime();
+      return at > done - 2 * 3_600_000 && at - done <= 48 * 3_600_000;
+    })
+    .sort((a, b) => +new Date(a.scheduled_at) - +new Date(b.scheduled_at));
+  for (const s of upcoming) {
+    const day = store.plan?.days.find((d) => d.id === s.user_plan_day_id);
+    if (!day) continue;
+    const adj = extraSessionAdjustment(store, s, day);
+    if (!adj) continue;
+    const when = formatInTimezone(s.scheduled_at, store.profile.timezone, "EEE");
+    return `${when}'s ${day.label} is eased (one fewer set on ${adj.muscles.join(" & ")}) so you recover.`;
+  }
+  return null;
+}
+
+/** Keep (or clear) the on-demand session waiting to be done. */
+export async function saveQuickSession(plan: QuickSessionPlan | null): Promise<GuestStore> {
+  const store = await loadGuestStore();
+  store.quickSession = plan;
+  await saveGuestStore(store);
+  return store;
 }
 
 export async function addGuestGym(input: {

@@ -6,9 +6,9 @@ import { addGuestWorkout } from "@/lib/guest/repository";
 import type { ActiveLogTarget } from "@/lib/session-workout";
 import { EXERCISE_BY_ID } from "@/lib/training/library";
 import { formatReps } from "@/lib/training/progression";
-import { targetsForDay } from "@/lib/training/store";
+import { extraSessionAdjustment, targetsForDay } from "@/lib/training/store";
 import { afterWorkoutLogged } from "@/lib/training/after-workout";
-import { RpeChips, TargetLine } from "./coach-ui";
+import { CoachNote, RpeChips, TargetLine } from "./coach-ui";
 import type { GuestStore, GuestTrophy, GuestWorkoutSet } from "@/lib/guest/types";
 import type { SessionShareInput } from "@/lib/session-share";
 import {
@@ -59,7 +59,15 @@ export function GymMode({
       })),
     [target.exercises, guest.exercises],
   );
-  const targets = useMemo(() => targetsForDay(guest, target.planDay), [guest, target.planDay]);
+  const targets = useMemo(
+    () => targetsForDay(guest, target.planDay, undefined, target.quick ? null : target.session),
+    [guest, target.planDay, target.quick, target.session],
+  );
+  const adjustment = useMemo(
+    () => (target.quick ? null : extraSessionAdjustment(guest, target.session, target.planDay)),
+    [guest, target.quick, target.session, target.planDay],
+  );
+  const coachNotes = target.quick ? target.quick.notes : adjustment ? [adjustment.reason] : [];
 
   const current = exercises[exerciseIndex] ?? exercises[0];
   const unit = guest.profile.units === "imperial" ? "lb" : "kg";
@@ -152,14 +160,33 @@ export function GymMode({
     );
     const workoutId = crypto.randomUUID();
     startTransition(async () => {
+      const quick = target.quick;
       const { newlyEarned } = await addGuestWorkout({
         id: workoutId,
         day_label: target.planDay.label,
-        user_plan_day_id: target.planDay.id,
-        scheduled_session_id: target.session.id,
+        user_plan_day_id: quick ? null : target.planDay.id,
+        scheduled_session_id: quick ? null : target.session.id,
         started_at: startedAt,
         completed_at: completedAt.toISOString(),
         sets: setsSnapshot,
+        ...(quick
+          ? {
+              extra: {
+                focus: quick.focus,
+                partner: quick.partner,
+                minutes: quick.minutes,
+                source: quick.source,
+                exercises: quick.exercises.map((e) => ({
+                  exercise_id: e.exercise_id,
+                  sets: e.sets,
+                  reps_min: e.reps_min,
+                  reps_max: e.reps_max,
+                  rest_seconds: e.rest_seconds,
+                  rir: e.rir,
+                })),
+              },
+            }
+          : {}),
       });
       await onRefresh();
       onSessionShared?.({
@@ -195,7 +222,7 @@ export function GymMode({
     >
         <SheetHeader
           icon={Zap}
-          eyebrow="Gym Mode"
+          eyebrow={target.quick ? "Gym Mode · Extra session" : "Gym Mode"}
           title={target.title}
           subtitle={`${totalDone}/${totalTarget} sets logged`}
           meta={[
@@ -268,6 +295,21 @@ export function GymMode({
               </p>
               {currentTarget ? (
                 <TargetLine target={currentTarget} units={guest.profile.units} className="mt-3" />
+              ) : null}
+              {current.row.notes ? (
+                <p className="mt-2 text-xs text-muted-foreground">{current.row.notes}</p>
+              ) : null}
+              {exerciseIndex === 0 && done.length === 0 && coachNotes.length > 0 ? (
+                <div className="mt-3 space-y-1.5">
+                  {coachNotes.map((n, i) => (
+                    <CoachNote key={i} tone={i === 0 && target.quick?.fatigue.length ? "warn" : "info"}>
+                      {n}
+                    </CoachNote>
+                  ))}
+                  {target.planDay.warmup ? (
+                    <p className="text-[11px] text-muted-foreground">Warm-up: {target.planDay.warmup}</p>
+                  ) : null}
+                </div>
               ) : null}
 
               <div className="mt-4 flex flex-wrap gap-1.5">

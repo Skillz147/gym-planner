@@ -12,6 +12,7 @@ import {
   Undo2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import type React from "react";
 import { formatLoad } from "@/lib/training/store";
 import { formatReps } from "@/lib/training/progression";
 import type { NextTarget, SessionFeedback, TargetStatus } from "@/lib/training/types";
@@ -170,4 +171,30 @@ export function FeedbackCard({
 
 export function SpinIcon({ spinning, className }: { spinning: boolean; className?: string }) {
   return <RefreshCw className={cn("h-4 w-4", spinning && "animate-spin", className)} aria-hidden />;
+}
+
+/** Small coach note (eased session after extra work, fatigue, partner tips). */
+export function CoachNote({
+  children,
+  tone = "info",
+  className,
+}: {
+  children: React.ReactNode;
+  tone?: "info" | "warn";
+  className?: string;
+}) {
+  return (
+    <p
+      className={cn(
+        "flex items-start gap-1.5 rounded-2xl px-3 py-2 text-[11px] font-medium leading-snug",
+        tone === "warn"
+          ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+          : "bg-sky-500/15 text-sky-700 dark:text-sky-300",
+        className,
+      )}
+    >
+      <BatteryCharging className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+      <span>{children}</span>
+    </p>
+  );
 }

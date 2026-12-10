@@ -1,6 +1,6 @@
 /* Gym Planner service worker — offline shell + local scheduled notifications */
 
-const CACHE = "gym-planner-v7";
+const CACHE = "gym-planner-v8";
 const SHELL = [
   "/",
   "/manifest.webmanifest",

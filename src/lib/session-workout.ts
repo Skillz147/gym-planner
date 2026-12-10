@@ -67,7 +67,58 @@ export type ActiveLogTarget = {
   exercises: GuestPlanDayExercise[];
   isToday: boolean;
   alreadyLogged: boolean;
+  /** Present for an on-demand (Train now) session. */
+  quick?: import("@/lib/training/types").QuickSessionPlan;
 };
+
+/** Gym Mode target for an on-demand session (not tied to the schedule). */
+export function quickSessionTarget(
+  guest: GuestStore,
+  plan: import("@/lib/training/types").QuickSessionPlan,
+): ActiveLogTarget {
+  const exercises: GuestPlanDayExercise[] = plan.exercises.map((e, i) => ({
+    id: `${plan.id}-${i}`,
+    exercise_id: e.exercise_id,
+    sort_order: i + 1,
+    target_sets: e.sets,
+    reps_min: e.reps_min,
+    reps_max: e.reps_max,
+    rest_seconds: e.rest_seconds,
+    rir: e.rir,
+    notes: e.notes,
+  }));
+  const planDay: GuestPlanDay = {
+    id: plan.id,
+    sort_order: 0,
+    label: plan.label,
+    focus: plan.label,
+    warmup: plan.warmup,
+    est_minutes: plan.est_minutes,
+    exercises,
+  };
+  const session: GuestScheduledSession = {
+    id: plan.id,
+    user_plan_day_id: null,
+    scheduled_at: plan.created_at,
+    duration_minutes: plan.est_minutes,
+    status: "planned",
+    is_rest_day: false,
+    is_one_off: true,
+    recurrence: null,
+  };
+  return {
+    session,
+    planDay,
+    title: plan.label,
+    lifts: exercises
+      .map((ex) => guest.exercises.find((e) => e.id === ex.exercise_id)?.name)
+      .filter((n): n is string => Boolean(n)),
+    exercises,
+    isToday: true,
+    alreadyLogged: false,
+    quick: plan,
+  };
+}
 
 /**
  * Log always follows Schedule: today's booked session, else the next upcoming one.

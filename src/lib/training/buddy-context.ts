@@ -3,7 +3,7 @@ import type { GuestStore } from "@/lib/guest/types";
 import { resolveActiveLogTarget } from "@/lib/session-workout";
 import { EXERCISE_BY_ID } from "./library";
 import { formatReps } from "./progression";
-import { currentDeload, formatLoad, targetsForDay } from "./store";
+import { currentDeload, extraSessionAdjustment, formatLoad, targetsForDay } from "./store";
 import { normalizeReminderPrefs } from "@/lib/coach-notifications";
 
 const DAY = 86_400_000;
@@ -16,7 +16,12 @@ export function trainingContextForBuddy(store: GuestStore, now = new Date()) {
   const plan = store.plan;
   const units = store.profile.units;
   const active = resolveActiveLogTarget(store);
-  const targets = active ? targetsForDay(store, active.planDay, now) : null;
+  const targets = active ? targetsForDay(store, active.planDay, now, active.session) : null;
+  const eased = active ? extraSessionAdjustment(store, active.session, active.planDay) : null;
+  const pendingQuick =
+    store.quickSession && now.getTime() - new Date(store.quickSession.created_at).getTime() < 16 * 3_600_000
+      ? store.quickSession
+      : null;
   const deload = currentDeload(store, now);
 
   const since = now.getTime() - 14 * DAY;
@@ -56,6 +61,7 @@ export function trainingContextForBuddy(store: GuestStore, now = new Date()) {
           when: active.session.scheduled_at,
           is_today: active.isToday,
           warmup: active.planDay.warmup ?? null,
+          eased_after_extra: eased?.reason ?? null,
           targets: active.planDay.exercises.map((e) => {
             const t = targets?.get(e.exercise_id);
             return {
@@ -81,10 +87,22 @@ export function trainingContextForBuddy(store: GuestStore, now = new Date()) {
       return {
         date: w.started_at.slice(0, 10),
         day: w.day_label ?? null,
+        extra_session: w.extra ? true : undefined,
         sets: [...byEx.entries()].map(([id, sets]) => `${exName(store, id)}: ${sets.join(", ")}`),
         feedback: w.feedback?.headline ?? null,
       };
     }),
+    pendingQuickSession: pendingQuick
+      ? {
+          label: pendingQuick.label,
+          minutes: pendingQuick.est_minutes,
+          partner: pendingQuick.partner,
+          lifts: pendingQuick.exercises.map(
+            (e) => `${exName(store, e.exercise_id)} ${e.sets}×${formatReps(e.exercise_id, e.reps_min, e.reps_max)}`,
+          ),
+          notes: pendingQuick.notes,
+        }
+      : null,
     latestFeedback: lastWorkout?.feedback
       ? {
           headline: lastWorkout.feedback.headline,

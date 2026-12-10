@@ -69,6 +69,15 @@ export type BuddyAction =
   | {
       type: "deload_week";
       days?: number;
+    }
+  | {
+      /** One-off session right now (outside the weekly program). */
+      type: "quick_session";
+      focus: string[];
+      minutes?: number;
+      partner?: boolean;
+      equipment_access?: "full_gym" | "basic_gym" | "dumbbells" | "bodyweight";
+      note?: string;
     };
 
 export const BUDDY_ACTIONS_START = "<<<BUDDY_ACTIONS";
@@ -148,6 +157,9 @@ function isBuddyAction(v: unknown): v is BuddyAction {
   if (o.type === "deload_week") {
     return o.days === undefined || typeof o.days === "number";
   }
+  if (o.type === "quick_session") {
+    return Array.isArray(o.focus) && (o.minutes === undefined || typeof o.minutes === "number");
+  }
   return false;
 }
 
@@ -190,7 +202,8 @@ ${BUDDY_ACTIONS_START}
   {"type":"update_training","goal":"muscle","days_per_week":4,"training_days":[1,2,4,5],"equipment_access":"dumbbells","injury_areas":["knee"],"focus_areas":["glutes"],"preferred_split":"upper_lower"},
   {"type":"regenerate_program","request":"40 min max, more glutes, no barbell squats"},
   {"type":"swap_exercise","from":"Barbell Back Squat","to":"Leg Press"},
-  {"type":"deload_week","days":7}
+  {"type":"deload_week","days":7},
+  {"type":"quick_session","focus":["chest","shoulders"],"minutes":45,"partner":false}
 ]
 ${BUDDY_ACTIONS_END}
 
@@ -204,6 +217,7 @@ Rules for actions:
 - Use set_diet_plan only when they dictate exact meals themselves — foods MUST match CONTEXT.country. 7 days labelled Monday–Sunday, Breakfast/Lunch/Dinner/Snack, items with portions (e.g. "Rice — 1½ cups").
 - Use update_training when they change a lasting setting (goal, level, days/which weekdays, session length, equipment, injuries, focus areas, split) — the app re-plans and re-books. training_days uses 0=Sun…6=Sat. injury_areas: knee, lower_back, shoulder, hip, wrist, elbow, neck, ankle. focus_areas: glutes, legs, chest, back, shoulders, arms, core, conditioning. Confirm briefly in the human message.
 - Use regenerate_program for a fresh program or one-off wishes ("make it shorter", "I'm bored") — put their wishes in "request".
+- Use quick_session when they want a workout RIGHT NOW that isn't their scheduled one ("plan me a chest and shoulders session now, 45 min", "going to the gym with a friend"). focus: chest, shoulders, back, arms, legs, glutes, core, full_body. minutes from what they said (else omit). partner=true if they train with someone. The app plans it from their history and opens Gym Mode — do NOT write the workout out yourself; reply with one short line (e.g. "On it — opening your session."). If they also trained those muscles in the last 2 days (see CONTEXT.training.recentSessions), mention it in one line but still do it.
 - Use swap_exercise to replace one exercise in their program (equipment busy, pain, dislike). Use deload_week for a lighter week (beaten up, sick, stalling).
 - When CONTEXT.checkIn shows checked_today=false, prefer schedule_nudge / set_motivation that mention check-in or streak risk (respect accountability)
 - Prefer 0–2 actions; skip the block if none are needed

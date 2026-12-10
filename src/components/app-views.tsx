@@ -25,23 +25,24 @@ import { BuddyChatProvider } from "./providers/buddy-chat-provider";
 import { BuddyWidget } from "./buddy-chat";
 import { NotConfigured } from "./ui/not-configured";
 import { formatInTimezone } from "@/lib/timezone";
-import { resolveActiveLogTarget } from "@/lib/session-workout";
+import { quickSessionTarget, resolveActiveLogTarget } from "@/lib/session-workout";
 import {
   addGuestWorkout,
   advanceExperienceLevel,
   ensureBuddySchedule,
+  loadGuestStore,
   saveBuddyProfile,
 } from "@/lib/guest/repository";
 import { GearsView } from "./gears-view";
 import { ScheduleView } from "./schedule-view";
 import type { GuestWorkoutSet } from "@/lib/guest/types";
 import { EXERCISE_BY_ID } from "@/lib/training/library";
-import { currentDeload, targetsForDay } from "@/lib/training/store";
+import { currentDeload, extraSessionAdjustment, targetsForDay } from "@/lib/training/store";
 import { formatReps } from "@/lib/training/progression";
 import type { NextTarget } from "@/lib/training/types";
 import { afterWorkoutLogged } from "@/lib/training/after-workout";
 import { requestTrainingPlan, shouldPersonaliseProgram } from "@/lib/training/client";
-import { FeedbackCard, RpeChips, TargetLine } from "./coach-ui";
+import { CoachNote, FeedbackCard, RpeChips, TargetLine } from "./coach-ui";
 import { cn } from "@/lib/utils";
 import { MotivationBanner } from "./motivation-banner";
 import { DailyCheckIn } from "./daily-check-in";
@@ -52,6 +53,9 @@ import { RemindersSheet } from "./reminders-sheet";
 import { ProfileSummaryCard } from "./profile-summary-card";
 import { DietSheet } from "./diet-sheet";
 import { GymMode } from "./gym-mode";
+import { TrainNowCard, TrainNowSheet, pendingQuickSession } from "./train-now-sheet";
+import { QUICK_SESSION_EVENT } from "@/lib/training/client";
+import type { QuickSessionPlan, QuickSessionRequest } from "@/lib/training/types";
 import { SessionShareSheet } from "./session-share-sheet";
 import { WeekReviewSheet } from "./week-review-sheet";
 import { PwaRegister } from "./pwa-register";
@@ -95,6 +99,9 @@ export function AppViews() {
   const [dietOpen, setDietOpen] = useState(false);
   const [weekReviewOpen, setWeekReviewOpen] = useState(false);
   const [gymModeOpen, setGymModeOpen] = useState(false);
+  const [trainNowOpen, setTrainNowOpen] = useState(false);
+  const [trainNowPrefill, setTrainNowPrefill] = useState<Partial<QuickSessionRequest> | null>(null);
+  const [quickPlan, setQuickPlan] = useState<QuickSessionPlan | null>(null);
   const [sessionShare, setSessionShare] = useState<SessionShareInput | null>(
     null,
   );
@@ -173,6 +180,42 @@ export function AppViews() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guest?.plan?.fingerprint, guest?.plan?.source, flags.ollama]);
 
+  // Buddy chat (or anywhere) can open the Train-now picker or a ready session.
+  useEffect(() => {
+    function onQuick(e: Event) {
+      const detail = (e as CustomEvent<{ open: "picker" | "gym"; prefill?: Partial<QuickSessionRequest> }>).detail;
+      if (!detail) return;
+      if (detail.open === "picker") {
+        setTrainNowPrefill(detail.prefill ?? null);
+        setTrainNowOpen(true);
+        return;
+      }
+      void loadGuestStore().then((store) => {
+        if (!store.quickSession) return;
+        setQuickPlan(store.quickSession);
+        setTab("log");
+        setGymModeOpen(true);
+        void refreshGuest();
+      });
+    }
+    window.addEventListener(QUICK_SESSION_EVENT, onQuick);
+    return () => window.removeEventListener(QUICK_SESSION_EVENT, onQuick);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshGuest]);
+
+  function openTrainNow() {
+    setTrainNowPrefill(null);
+    setTrainNowOpen(true);
+  }
+
+  function resumeQuick() {
+    const q = guest ? pendingQuickSession(guest) : null;
+    if (!q) return;
+    setQuickPlan(q);
+    setTab("log");
+    setGymModeOpen(true);
+  }
+
   async function regenerateProgram() {
     await requestTrainingPlan({ fresh: true });
     await refreshGuest();
@@ -204,6 +247,7 @@ export function AppViews() {
 
   const rewardSnap = buildCheckInSnapshot(guest.checkIn, guest.profile.timezone);
   const logTarget = resolveActiveLogTarget(guest);
+  const gymTarget = quickPlan ? quickSessionTarget(guest, quickPlan) : logTarget;
 
   return (
     <BuddyChatProvider>
@@ -230,9 +274,12 @@ export function AppViews() {
                   onTrophiesEarned={queueTrophyCelebration}
                   onOpenWeekReview={() => setWeekReviewOpen(true)}
                   onStartGymMode={() => {
+                    setQuickPlan(null);
                     setTab("log");
                     setGymModeOpen(true);
                   }}
+                  onTrainNow={openTrainNow}
+                  onResumeQuick={resumeQuick}
                 />
               )}
               {tab === "schedule" && (
@@ -240,9 +287,12 @@ export function AppViews() {
                   guest={guest}
                   onRegenerate={regenerateProgram}
                   onStartGymMode={() => {
+                    setQuickPlan(null);
                     setTab("log");
                     setGymModeOpen(true);
                   }}
+                  onTrainNow={openTrainNow}
+                  onResumeQuick={resumeQuick}
                 />
               )}
               {tab === "log" && (
@@ -250,7 +300,10 @@ export function AppViews() {
                   guest={guest}
                   onRefresh={refreshGuest}
                   onTrophiesEarned={queueTrophyCelebration}
-                  onStartGymMode={() => setGymModeOpen(true)}
+                  onStartGymMode={() => {
+                    setQuickPlan(null);
+                    setGymModeOpen(true);
+                  }}
                   onSessionShared={setSessionShare}
                 />
               )}
@@ -311,12 +364,31 @@ export function AppViews() {
             onClose={() => setCelebrateId(null)}
           />
         )}
-        {gymModeOpen && logTarget && (
+        {trainNowOpen && (
+          <TrainNowSheet
+            open={trainNowOpen}
+            guest={guest}
+            prefill={trainNowPrefill}
+            onClose={() => setTrainNowOpen(false)}
+            onReady={async (plan) => {
+              await refreshGuest();
+              setTrainNowOpen(false);
+              setQuickPlan(plan);
+              setTab("log");
+              setGymModeOpen(true);
+            }}
+          />
+        )}
+        {gymModeOpen && gymTarget && (
           <GymMode
+            key={gymTarget.session.id}
             open={gymModeOpen}
             guest={guest}
-            target={logTarget}
-            onClose={() => setGymModeOpen(false)}
+            target={gymTarget}
+            onClose={() => {
+              setGymModeOpen(false);
+              setQuickPlan(null);
+            }}
             onRefresh={refreshGuest}
             onTrophiesEarned={queueTrophyCelebration}
             onSessionShared={setSessionShare}
@@ -335,12 +407,16 @@ function HomeView({
   onTrophiesEarned,
   onOpenWeekReview,
   onStartGymMode,
+  onTrainNow,
+  onResumeQuick,
 }: {
   guest: NonNullable<ReturnType<typeof useApp>["guest"]>;
   onRefresh: () => Promise<void>;
   onTrophiesEarned?: (trophies: GuestTrophy[]) => void;
   onOpenWeekReview: () => void;
   onStartGymMode: () => void;
+  onTrainNow: () => void;
+  onResumeQuick: () => void;
 }) {
   const plan = guest.plan;
   const next = guest.sessions.find(
@@ -389,6 +465,8 @@ function HomeView({
               })(),
             }}
           />
+
+          <TrainNowCard guest={guest} onTrainNow={onTrainNow} onResume={onResumeQuick} />
 
           <section className="rounded-3xl border border-border bg-gradient-to-br from-primary/12 via-card to-card p-5 md:p-6">
             <h3 className="font-display text-lg font-semibold md:text-xl">
@@ -495,7 +573,11 @@ function LogView({
   }, [target, guest.exercises]);
 
   const targets = useMemo(
-    () => (target ? targetsForDay(guest, target.planDay) : new Map<string, NextTarget>()),
+    () => (target ? targetsForDay(guest, target.planDay, undefined, target.session) : new Map<string, NextTarget>()),
+    [guest, target],
+  );
+  const adjustment = useMemo(
+    () => (target ? extraSessionAdjustment(guest, target.session, target.planDay) : null),
     [guest, target],
   );
   const deload = useMemo(() => currentDeload(guest), [guest]);
@@ -646,6 +728,9 @@ function LogView({
                   {deload.reason}
                 </p>
               )}
+              {adjustment && !target.alreadyLogged ? (
+                <CoachNote className="mt-2">{adjustment.reason}</CoachNote>
+              ) : null}
               {target.planDay.warmup ? (
                 <p className="mt-2 text-[11px] text-muted-foreground">
                   Warm-up: {target.planDay.warmup}
@@ -815,6 +900,11 @@ function LogView({
                     )}
                   </p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
+                    {w.extra ? (
+                      <span className="mr-1 rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                        Extra
+                      </span>
+                    ) : null}
                     {w.day_label ? `${w.day_label} · ` : ""}
                     {w.sets.length} set{w.sets.length === 1 ? "" : "s"}
                     {unique.length

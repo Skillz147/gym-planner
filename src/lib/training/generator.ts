@@ -35,7 +35,7 @@ import {
   type TrainingProfile,
 } from "./types";
 
-type Role = "main" | "secondary" | "accessory" | "finisher";
+export type Role = "main" | "secondary" | "accessory" | "finisher";
 type Slot = { patterns: MovementPattern[]; role: Role };
 type DayTemplate = { label: string; slots: Slot[]; kind: "full" | "upper" | "lower" | "push" | "pull" | "legs" | "other" };
 
@@ -306,7 +306,7 @@ export function exerciseAllowed(
   );
 }
 
-function scoreCandidate(input: {
+export function scoreCandidate(input: {
   ex: LibraryExercise;
   role: Role;
   goal: Goal | null;
@@ -342,7 +342,7 @@ function scoreCandidate(input: {
   return score;
 }
 
-function prescribe(
+export function prescribe(
   ex: LibraryExercise,
   role: Role,
   goal: Goal | null,

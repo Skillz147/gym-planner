@@ -6,13 +6,14 @@ import type {
   GuestPlan,
   GuestPlanDay,
   GuestPlanDayExercise,
+  GuestScheduledSession,
   GuestStore,
   GuestWorkoutSession,
 } from "@/lib/guest/types";
 import { EXERCISE_BY_ID } from "./library";
 import { injuriesFor } from "./generator";
 import { deloadStatus, formatReps, nextTargetFor } from "./progression";
-import type { LoggedSession, NextTarget, ResolvedProgram, TrainingProfile } from "./types";
+import type { LoggedSession, Muscle, NextTarget, ResolvedProgram, TrainingProfile } from "./types";
 
 /** Equipment tags from the gym the athlete trains at (when they've saved gear). */
 export function gymEquipmentTags(store: Pick<GuestStore, "gyms" | "profile">): string[] {
@@ -141,6 +142,7 @@ export function targetsForDay(
   store: GuestStore,
   day: Pick<GuestPlanDay, "exercises">,
   now = new Date(),
+  session?: Pick<GuestScheduledSession, "id" | "scheduled_at"> | null,
 ): Map<string, NextTarget> {
   const history = toLoggedSessions(store.workouts);
   const deload = currentDeload(store, now).active;
@@ -148,7 +150,89 @@ export function targetsForDay(
   for (const row of day.exercises) {
     out.set(row.exercise_id, targetForRow(row, history, store, deload, now));
   }
+  const adj = session ? extraSessionAdjustment(store, session, day) : null;
+  if (adj) {
+    for (const id of adj.exerciseIds) {
+      const t = out.get(id);
+      if (!t || t.status === "deload") continue;
+      out.set(id, {
+        ...t,
+        sets: Math.max(2, t.sets - 1),
+        rir: Math.min(4, t.rir + 1),
+        reason: `${adj.short} ${t.reason}`.trim(),
+      });
+    }
+  }
   return out;
+}
+
+const MUSCLE_NAMES: Record<Muscle, string> = {
+  quads: "quads",
+  glutes: "glutes",
+  hamstrings: "hamstrings",
+  calves: "calves",
+  chest: "chest",
+  back: "back",
+  shoulders: "shoulders",
+  biceps: "biceps",
+  triceps: "triceps",
+  core: "core",
+};
+
+export type SessionAdjustment = {
+  /** Banner text for Log / Schedule / Gym Mode. */
+  reason: string;
+  /** Short prefix for each eased target. */
+  short: string;
+  muscles: Muscle[];
+  exerciseIds: string[];
+  workoutId: string;
+};
+
+/**
+ * An extra (on-demand) session that hit the same muscles within 48 h before
+ * a planned session eases that session: one fewer set and an extra rep in
+ * reserve on the overlapping lifts, with the reason shown.
+ */
+export function extraSessionAdjustment(
+  store: Pick<GuestStore, "workouts">,
+  session: Pick<GuestScheduledSession, "id" | "scheduled_at">,
+  day: Pick<GuestPlanDay, "exercises">,
+): SessionAdjustment | null {
+  const at = new Date(session.scheduled_at).getTime();
+  if (!Number.isFinite(at)) return null;
+  for (const w of store.workouts) {
+    if (!w.extra || !w.completed_at) continue;
+    if (w.scheduled_session_id === session.id) continue;
+    const done = new Date(w.completed_at).getTime();
+    const gap = at - done;
+    if (gap < -2 * 3_600_000 || gap > 48 * 3_600_000) continue;
+    const load = new Map<Muscle, number>();
+    for (const s of w.sets) {
+      const m = EXERCISE_BY_ID.get(s.exercise_id)?.muscle_groups[0];
+      if (m) load.set(m, (load.get(m) ?? 0) + 1);
+    }
+    const hit = new Set([...load.entries()].filter(([, n]) => n >= 3).map(([m]) => m));
+    if (!hit.size) continue;
+    const exerciseIds = day.exercises
+      .map((e) => e.exercise_id)
+      .filter((id) => {
+        const m = EXERCISE_BY_ID.get(id)?.muscle_groups[0];
+        return Boolean(m && hit.has(m));
+      });
+    if (!exerciseIds.length) continue;
+    const muscles = [...new Set(exerciseIds.map((id) => EXERCISE_BY_ID.get(id)!.muscle_groups[0]!))];
+    const names = muscles.map((m) => MUSCLE_NAMES[m]).join(" & ");
+    const label = w.day_label ? `your extra ${w.day_label} session` : "your extra session";
+    return {
+      reason: `Eased: ${names} got worked in ${label} ${gap < 24 * 3_600_000 ? "less than a day" : "under two days"} before this — one fewer set and an easier effort on those lifts so you recover.`,
+      short: "Lighter after your extra session.",
+      muscles,
+      exerciseIds,
+      workoutId: w.id,
+    };
+  }
+  return null;
 }
 
 function targetForRow(

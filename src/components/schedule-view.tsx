@@ -14,9 +14,10 @@ import {
 } from "lucide-react";
 import { EXERCISE_BY_ID } from "@/lib/training/library";
 import { formatReps } from "@/lib/training/progression";
-import { currentDeload, targetsForDay } from "@/lib/training/store";
+import { currentDeload, extraSessionAdjustment, targetsForDay } from "@/lib/training/store";
 import { SPLIT_LABELS } from "@/lib/training/types";
-import { SpinIcon, TargetLine } from "./coach-ui";
+import { CoachNote, SpinIcon, TargetLine } from "./coach-ui";
+import { TrainNowCard } from "./train-now-sheet";
 import { localDateKey } from "@/lib/check-in";
 import type { GuestStore } from "@/lib/guest/types";
 import {
@@ -48,10 +49,14 @@ export function ScheduleView({
   guest,
   onStartGymMode,
   onRegenerate,
+  onTrainNow,
+  onResumeQuick,
 }: {
   guest: GuestStore;
   onStartGymMode?: () => void;
   onRegenerate?: () => Promise<void>;
+  onTrainNow?: () => void;
+  onResumeQuick?: () => void;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const tz = guest.profile.timezone;
@@ -100,6 +105,10 @@ export function ScheduleView({
       </div>
 
       <ProgramCard guest={guest} onRegenerate={onRegenerate} />
+
+      {onTrainNow ? (
+        <TrainNowCard guest={guest} onTrainNow={onTrainNow} onResume={onResumeQuick ?? onTrainNow} compact />
+      ) : null}
 
       {next?.workout && (
         <button
@@ -289,7 +298,8 @@ function SessionDetailSheet({
   onStartGymMode?: () => void;
 }) {
   if (!open || !sessionId || !scheduledAt || !workout) return null;
-  const targets = targetsForDay(guest, workout.planDay);
+  const targets = targetsForDay(guest, workout.planDay, undefined, { id: sessionId, scheduled_at: scheduledAt });
+  const adjustment = extraSessionAdjustment(guest, { id: sessionId, scheduled_at: scheduledAt }, workout.planDay);
   const units = guest.profile.units;
 
   const rows = [...workout.exercises]
@@ -314,6 +324,7 @@ function SessionDetailSheet({
         />
 
         <div className="overflow-y-auto px-5 pb-[calc(var(--sab)+0.75rem)] pt-3">
+          {adjustment ? <CoachNote className="mb-3">{adjustment.reason}</CoachNote> : null}
           {workout.planDay.warmup ? (
             <p className="mb-3 flex items-start gap-2 rounded-2xl bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
               <Flame className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />

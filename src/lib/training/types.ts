@@ -218,3 +218,59 @@ export type SessionFeedback = {
   source: "ai" | "rules";
   created_at: string;
 };
+
+// ── On-demand ("Train now") sessions ────────────────────────────────────
+
+export const QUICK_FOCUS = [
+  "chest",
+  "shoulders",
+  "back",
+  "arms",
+  "legs",
+  "glutes",
+  "core",
+  "full_body",
+] as const;
+export type QuickFocus = (typeof QUICK_FOCUS)[number];
+
+export const QUICK_FOCUS_LABELS: Record<QuickFocus, string> = {
+  chest: "Chest",
+  shoulders: "Shoulders",
+  back: "Back",
+  arms: "Arms",
+  legs: "Legs",
+  glutes: "Glutes",
+  core: "Core",
+  full_body: "Full body",
+};
+
+export type QuickSessionRequest = {
+  focus: QuickFocus[];
+  minutes: number;
+  equipment_access: EquipmentAccess | null;
+  training_location: TrainingLocation | null;
+  partner: boolean;
+  /** Free-text wish, e.g. "heavy bench today". */
+  note?: string;
+};
+
+export type MuscleFatigue = { muscle: Muscle; sets: number; hours_ago: number };
+
+/** A one-off session the athlete asked for right now (not part of the weekly program). */
+export type QuickSessionPlan = {
+  id: string;
+  created_at: string;
+  source: "ai" | "rules";
+  label: string;
+  focus: QuickFocus[];
+  minutes: number;
+  partner: boolean;
+  equipment_access: EquipmentAccess | null;
+  training_location: TrainingLocation | null;
+  warmup: string;
+  exercises: ProgramExercise[];
+  est_minutes: number;
+  /** Fatigue flags, partner tips, coach notes. */
+  notes: string[];
+  fatigue: MuscleFatigue[];
+};

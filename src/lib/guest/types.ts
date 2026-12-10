@@ -158,6 +158,21 @@ export type GuestWorkoutSession = {
   /** Coach review written after the session (rules first, AI when available). */
   feedback?: import("@/lib/training/types").SessionFeedback;
   day_label?: string;
+  /** Set for on-demand sessions outside the weekly program. */
+  extra?: {
+    focus: string[];
+    partner?: boolean;
+    minutes?: number;
+    source?: "ai" | "rules";
+    exercises: {
+      exercise_id: string;
+      sets: number;
+      reps_min: number;
+      reps_max: number;
+      rest_seconds: number;
+      rir: number;
+    }[];
+  };
 };
 
 export type GuestEquipment = {
@@ -253,6 +268,8 @@ export type GuestStore = {
   reminderPrefs?: import("@/lib/coach-notifications").ReminderPrefs;
   /** Keeps schedule/log densification in sync with journey phase. */
   journeySync?: GuestJourneySync;
+  /** On-demand session waiting to be done (Train now). */
+  quickSession?: import("@/lib/training/types").QuickSessionPlan | null;
   /** @deprecated migrated into gyms[].equipment */
   equipment?: GuestEquipment[];
 };
