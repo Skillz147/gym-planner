@@ -185,7 +185,6 @@ export function AppViews() {
           <div className="gp-desktop-stage">
             {!hideChrome && (
               <AppHeader
-                onOpenSettings={() => setTab("settings")}
                 onOpenRewards={() => setRewardsOpen(true)}
                 onOpenDiet={() => setDietOpen(true)}
                 prestige={rewardSnap.points}

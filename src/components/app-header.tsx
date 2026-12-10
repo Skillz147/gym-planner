@@ -1,6 +1,6 @@
 "use client";
 
-import { Settings, Trophy, UtensilsCrossed } from "lucide-react";
+import { Trophy, UtensilsCrossed } from "lucide-react";
 import { GymPlannerLogo } from "./brand/gym-planner-logo";
 import "./app-chrome.css";
 
@@ -42,14 +42,12 @@ function HeaderIconButton({
 }
 
 export function AppHeader({
-  onOpenSettings,
   onOpenRewards,
   onOpenDiet,
   prestige = 0,
   trophyCount = 0,
   hasDietPlan = false,
 }: {
-  onOpenSettings: () => void;
   onOpenRewards: () => void;
   onOpenDiet: () => void;
   prestige?: number;
@@ -132,9 +130,6 @@ export function AppHeader({
               </span>
             ) : null}
           </button>
-          <HeaderIconButton label="Settings" onClick={onOpenSettings}>
-            <Settings className="size-5" />
-          </HeaderIconButton>
         </div>
       </div>
     </header>

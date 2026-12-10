@@ -1,22 +1,34 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
-import { Calendar, ClipboardList, Home, Wrench } from "lucide-react";
+import {
+  Calendar,
+  ClipboardList,
+  Home,
+  UserRound,
+  Wrench,
+} from "lucide-react";
 
-export type AppTabId = "home" | "schedule" | "log" | "equipment";
+export type AppTabId =
+  | "home"
+  | "schedule"
+  | "log"
+  | "equipment"
+  | "settings";
 
 const TABS: { id: AppTabId; label: string; Icon: LucideIcon }[] = [
   { id: "home", label: "Home", Icon: Home },
   { id: "schedule", label: "Schedule", Icon: Calendar },
   { id: "log", label: "Log", Icon: ClipboardList },
   { id: "equipment", label: "Gears", Icon: Wrench },
+  { id: "settings", label: "Profile", Icon: UserRound },
 ];
 
 export function AppTabBar({
   tab,
   onChange,
 }: {
-  tab: AppTabId | "settings";
+  tab: AppTabId;
   onChange: (tab: AppTabId) => void;
 }) {
   return (

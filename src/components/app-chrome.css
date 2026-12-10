@@ -45,7 +45,7 @@
 
 .gp-tabbar__row {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   height: 4.25rem;
   width: 100%;
   max-width: 32rem;
