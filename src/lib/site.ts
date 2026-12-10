@@ -53,6 +53,18 @@ export const publicRoutes = [
     changeFrequency: "monthly" as const,
     priority: 0.7,
   },
+  {
+    path: "/privacy",
+    title: "Gym Planner privacy policy",
+    changeFrequency: "yearly" as const,
+    priority: 0.3,
+  },
+  {
+    path: "/terms",
+    title: "Gym Planner terms of service",
+    changeFrequency: "yearly" as const,
+    priority: 0.3,
+  },
 ] as const;
 
 export function getSiteUrl(): string {

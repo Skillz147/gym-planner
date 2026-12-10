@@ -18,6 +18,7 @@ import { NotificationPrompt } from "./notification-prompt";
 import { SyncAccountPrompt } from "./sync-account-prompt";
 import { AuthNotice } from "./auth-notice";
 import { GoogleButton } from "./ui/google-button";
+import { SiteFooterLinks } from "./legal/site-footer-links";
 import { AppLoading } from "./brand/app-loading";
 import { AppHeader } from "./app-header";
 import { GymPlannerLogo } from "./brand/gym-planner-logo";
@@ -946,6 +947,7 @@ function SettingsView({
       <div className="pt-2">
         <PwaRegister />
       </div>
+      <SiteFooterLinks className="pt-2" />
     </div>
   );
 }

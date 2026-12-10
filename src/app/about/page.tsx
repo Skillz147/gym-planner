@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { absoluteUrl, siteConfig } from "@/lib/site";
+import { SiteFooterLinks } from "@/components/legal/site-footer-links";
 
 export const metadata: Metadata = {
   title: "About",
@@ -72,6 +73,7 @@ export default function AboutPage() {
           llms.txt
         </a>
       </div>
+      <SiteFooterLinks className="mt-12 border-t border-border pt-6" />
     </article>
   );
 }
