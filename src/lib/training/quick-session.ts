@@ -577,6 +577,9 @@ export function validateAiQuickSession(input: {
       used.delete(extra.exercise_id);
     }
   }
+  // Compounds first, isolation after (top-ups land at the end).
+  const isCompound = (id: string) => (EXERCISE_BY_ID.get(id)?.compound ? 0 : 1);
+  exercises.sort((a, b) => isCompound(a.exercise_id) - isCompound(b.exercise_id));
   fitToTime(exercises, minutes, partner, focusMuscles);
   if (quickMinutes(exercises, partner) < minutes * 0.45) return null;
   applyFatigue(exercises, input.fatigue);
