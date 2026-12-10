@@ -13,7 +13,6 @@ import {
   Sparkles,
   Trash2,
   Wrench,
-  X,
 } from "lucide-react";
 import {
   EQUIPMENT_TAG_OPTIONS,
@@ -30,6 +29,7 @@ import type { GuestEquipment, GuestGym, GuestStore } from "@/lib/guest/types";
 import { compressImageFile, readFileAsDataUrl } from "@/lib/image-compress";
 import { cn } from "@/lib/utils";
 import { ConfirmDialog } from "./confirm-dialog";
+import { SheetHeader } from "./sheet-header";
 import { NotConfigured } from "./ui/not-configured";
 
 type IdentifySuggestion = {
@@ -62,23 +62,13 @@ function SheetShell({
         onClick={onClose}
       />
       <section className="gp-sheet-panel">
-        <div className="flex items-center justify-between px-5 pb-2 pt-4">
-          <div className="min-w-0 pr-3">
-            <p className="font-display text-xl font-bold tracking-tight">{title}</p>
-            {subtitle ? (
-              <p className="text-xs text-muted-foreground">{subtitle}</p>
-            ) : null}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
-            aria-label="Close"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-        <div className="space-y-3 overflow-y-auto px-5 pb-[max(1.25rem,var(--sab))] pt-2">
+        <SheetHeader
+          icon={Wrench}
+          title={title}
+          subtitle={subtitle}
+          onClose={onClose}
+        />
+        <div className="space-y-3 overflow-y-auto px-5 pb-[max(1.25rem,var(--sab))] pt-3">
           {children}
         </div>
       </section>

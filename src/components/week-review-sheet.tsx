@@ -1,9 +1,10 @@
 "use client";
 
-import { X } from "lucide-react";
+import { CalendarRange } from "lucide-react";
 import { buildWeekReview } from "@/lib/week-review";
 import type { GuestStore } from "@/lib/guest/types";
 import { cn } from "@/lib/utils";
+import { SheetHeader } from "./sheet-header";
 
 export function WeekReviewSheet({
   open,
@@ -28,29 +29,15 @@ export function WeekReviewSheet({
         onClick={onClose}
       />
       <section className="gp-sheet-panel">
-        <div className="flex items-start justify-between gap-3 px-5 pb-2 pt-4">
-          <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary">
-              Week in review
-            </p>
-            <p className="mt-0.5 font-display text-2xl font-bold tracking-tight">
-              {review.headline}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {review.weekStartKey} → {review.weekEndKey}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-full border border-border p-2 text-muted-foreground"
-            aria-label="Close"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        <SheetHeader
+          icon={CalendarRange}
+          eyebrow="Week in review"
+          title={review.headline}
+          meta={[`${review.weekStartKey} → ${review.weekEndKey}`]}
+          onClose={onClose}
+        />
 
-        <div className="overflow-y-auto px-5 pb-[max(1.25rem,var(--sab))]">
+        <div className="overflow-y-auto px-5 pb-[max(1.25rem,var(--sab))] pt-3">
           <p className="text-sm leading-relaxed text-muted-foreground">
             {review.summary}
           </p>

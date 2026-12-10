@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { X } from "lucide-react";
+import { UserRound } from "lucide-react";
+import { SheetHeader } from "./sheet-header";
 import {
   SEX_OPTIONS,
   clampAge,
@@ -143,26 +144,15 @@ export function ProfileEditSheet({
         onClick={onClose}
       />
       <section className="gp-sheet-panel">
-        <div className="flex items-center justify-between px-5 pb-2 pt-4">
-          <div>
-            <p className="font-display text-xl font-bold tracking-tight">
-              Update profile
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Country, purpose, and body — changes rebuild your plan
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
-            aria-label="Close"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+        <SheetHeader
+          icon={UserRound}
+          eyebrow="Athlete"
+          title="Update profile"
+          subtitle="Country, purpose, and body — changes rebuild your plan."
+          onClose={onClose}
+        />
 
-        <div className="space-y-3 overflow-y-auto px-5 pb-[max(1.25rem,var(--sab))] pt-2">
+        <div className="space-y-3 overflow-y-auto px-5 pb-[max(1.25rem,var(--sab))] pt-3">
           <label className="block text-sm">
             Trainer name
             <input

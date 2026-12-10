@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { Trophy, X } from "lucide-react";
+import { Trophy } from "lucide-react";
 import {
   STREAK_KICKSTART_DAYS,
   buildCheckInSnapshot,
@@ -11,6 +11,7 @@ import { updateCheckInGoals } from "@/lib/guest/repository";
 import type { CheckInRewardId, GuestCheckInState } from "@/lib/guest/types";
 import { TROPHY_CATALOG, rarityLabel } from "@/lib/trophies";
 import { cn } from "@/lib/utils";
+import { SheetHeader, SheetSectionLabel } from "./sheet-header";
 import { TrophyBadge, TrophyRarityChip } from "./trophy-badge";
 
 export function RewardsSheet({
@@ -76,39 +77,27 @@ export function RewardsSheet({
         onClick={onClose}
       />
       <section className="gp-sheet-panel">
-        <div className="flex items-center justify-between px-5 pb-2 pt-4">
-          <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/15 text-primary">
-              <Trophy className="h-4.5 w-4.5" aria-hidden />
-            </div>
-            <div>
-              <p className="font-display text-xl font-bold tracking-tight">
-                Trophies
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {snap.points} prestige · {snap.trophyCount} earned ·{" "}
-                {streakStatusLabel(snap)}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
-            aria-label="Close"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+        <SheetHeader
+          icon={Trophy}
+          eyebrow="Rewards"
+          title="Trophies"
+          subtitle={streakStatusLabel(snap)}
+          meta={[
+            `${snap.points} prestige`,
+            `${snap.trophyCount} earned`,
+          ]}
+          onClose={onClose}
+          closeLabel="Close trophies"
+        />
 
-        <div className="overflow-y-auto px-5 pb-[max(1.25rem,var(--sab))] pt-2">
-          <p className="rounded-2xl bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
+        <div className="overflow-y-auto px-5 pb-[max(1.25rem,var(--sab))] pt-3">
+          <p className="rounded-2xl border border-primary/20 bg-primary/10 px-3.5 py-3 text-xs leading-relaxed text-muted-foreground">
             Hard-earned only. No first-check-in medals. Streak trophies start at{" "}
-            <span className="font-semibold text-foreground">7 days</span>. Miss a
+            <span className="font-semibold text-primary">7 days</span>. Miss a
             day and the chain dies.
           </p>
 
-          <div className="mt-3 grid grid-cols-2 gap-3">
+          <div className="mt-4 grid grid-cols-2 gap-3">
             <ProgressCard
               label="Week goal"
               value={`${snap.weekDone}/${snap.weeklyGoal}`}
@@ -122,7 +111,7 @@ export function RewardsSheet({
           </div>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <label className="grid gap-1 text-xs text-muted-foreground">
+            <label className="grid gap-1.5 text-xs font-medium text-muted-foreground">
               Weekly check-ins
               <input
                 type="number"
@@ -130,10 +119,10 @@ export function RewardsSheet({
                 max={7}
                 value={weeklyGoal}
                 onChange={(e) => setWeeklyGoal(Number(e.target.value))}
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
+                className="rounded-2xl border border-border bg-background px-3 py-2.5 text-sm text-foreground"
               />
             </label>
-            <label className="grid gap-1 text-xs text-muted-foreground">
+            <label className="grid gap-1.5 text-xs font-medium text-muted-foreground">
               Streak target
               <input
                 type="number"
@@ -141,7 +130,7 @@ export function RewardsSheet({
                 max={365}
                 value={streakGoal}
                 onChange={(e) => setStreakGoal(Number(e.target.value))}
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
+                className="rounded-2xl border border-border bg-background px-3 py-2.5 text-sm text-foreground"
               />
             </label>
             <button
@@ -150,7 +139,7 @@ export function RewardsSheet({
               onClick={() =>
                 run(() => updateCheckInGoals({ weeklyGoal, streakGoal }))
               }
-              className="rounded-xl bg-foreground py-2 text-sm font-medium text-background sm:col-span-2"
+              className="rounded-2xl bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-60 sm:col-span-2"
             >
               Save goals
             </button>
@@ -158,9 +147,7 @@ export function RewardsSheet({
 
           {snap.trophyCount > 0 && (
             <div className="mt-5">
-              <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-primary">
-                Your shelf
-              </p>
+              <SheetSectionLabel tone="primary">Your shelf</SheetSectionLabel>
               <ul className="grid grid-cols-3 gap-2">
                 {TROPHY_CATALOG.filter((t) => earnedIds.has(t.id)).map((t) => (
                   <li key={t.id}>
@@ -181,9 +168,7 @@ export function RewardsSheet({
           )}
 
           <div className="mt-5 pb-2">
-            <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-              Catalog — rare · epic · legendary
-            </p>
+            <SheetSectionLabel>Catalog — rare · epic · legendary</SheetSectionLabel>
             <ul className="gp-trophy-catalog space-y-2 md:space-y-0">
               {TROPHY_CATALOG.map((t) => {
                 const earned = earnedIds.has(t.id);
@@ -194,9 +179,9 @@ export function RewardsSheet({
                       disabled={!earned}
                       onClick={() => earned && onOpenTrophy?.(t.id)}
                       className={cn(
-                        "flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left",
+                        "flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition-colors",
                         earned
-                          ? "border-border bg-background"
+                          ? "border-primary/25 bg-background hover:border-primary/45"
                           : "border-transparent bg-muted/40 opacity-60",
                       )}
                     >
@@ -239,12 +224,12 @@ function ProgressCard({
   pct: number;
 }) {
   return (
-    <div className="rounded-2xl bg-muted/60 p-3">
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+    <div className="rounded-2xl border border-border bg-background/70 p-3.5">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-primary">
         {label}
       </p>
       <p className="mt-1 font-display text-2xl font-bold tracking-tight">{value}</p>
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-background">
+      <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-muted">
         <div
           className="h-full rounded-full bg-primary transition-[width] duration-500"
           style={{ width: `${pct}%` }}

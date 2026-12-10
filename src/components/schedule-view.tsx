@@ -6,9 +6,7 @@ import {
   ChevronRight,
   Clock3,
   Dumbbell,
-  ListChecks,
   Timer,
-  X,
 } from "lucide-react";
 import { localDateKey } from "@/lib/check-in";
 import type { GuestStore } from "@/lib/guest/types";
@@ -18,6 +16,7 @@ import {
 } from "@/lib/session-workout";
 import { formatInTimezone } from "@/lib/timezone";
 import { cn } from "@/lib/utils";
+import { SheetHeader } from "./sheet-header";
 
 function formatRest(seconds: number): string {
   if (seconds < 60) return `${seconds}s`;
@@ -290,34 +289,19 @@ function SessionDetailSheet({
         onClick={onClose}
       />
       <section className="gp-sheet-panel">
-        <div className="flex items-start justify-between gap-3 px-5 pb-2 pt-4">
-          <div className="min-w-0">
-            <p className="font-display text-xl font-bold tracking-tight">
-              {workout.title}
-            </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {formatInTimezone(scheduledAt, timezone)}
-              {durationMinutes != null ? ` · ${durationMinutes} min` : ""}
-            </p>
-            {workout.planDay.focus ? (
-              <p className="mt-1 text-xs text-muted-foreground">{workout.planDay.focus}</p>
-            ) : null}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
-            aria-label="Close"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+        <SheetHeader
+          icon={Dumbbell}
+          eyebrow={workout.planDay.focus || "Session"}
+          title={workout.title}
+          subtitle={formatInTimezone(scheduledAt, timezone)}
+          meta={[
+            ...(durationMinutes != null ? [`${durationMinutes} min`] : []),
+            `${rows.length} exercise${rows.length === 1 ? "" : "s"}`,
+          ]}
+          onClose={onClose}
+        />
 
-        <div className="overflow-y-auto px-5 pb-[max(1.25rem,var(--sab))] pt-1">
-          <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
-            <ListChecks className="h-3.5 w-3.5" aria-hidden />
-            {rows.length} exercise{rows.length === 1 ? "" : "s"}
-          </div>
+        <div className="overflow-y-auto px-5 pb-[max(1.25rem,var(--sab))] pt-3">
 
           <ol className="space-y-2.5">
             {rows.map(({ row, meta, index }) => (
