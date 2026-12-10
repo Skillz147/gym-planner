@@ -1,5 +1,7 @@
 "use client";
 
+import { computeNutritionTargets } from "@/lib/nutrition/targets";
+import { dietInputsFromStore } from "@/lib/guest/repository";
 import {
   createContext,
   useCallback,
@@ -164,7 +166,26 @@ export function BuddyChatProvider({ children }: { children: React.ReactNode }) {
           name: countryLabel(guest.profile.country_code),
           food_hint: countryFoodHint(guest.profile.country_code),
         },
-        dietPlan: guest.dietPlan,
+        dietPreferences: guest.dietPreferences ?? [],
+        nutritionTargets:
+          guest.dietPlan?.targets ??
+          computeNutritionTargets(dietInputsFromStore(guest).profile),
+        dietPlan: guest.dietPlan
+          ? {
+              title: guest.dietPlan.title,
+              weekKey: guest.dietPlan.weekKey,
+              days: guest.dietPlan.days.map((d) => ({
+                day: d.label,
+                training: d.training ?? false,
+                kcal: d.totals?.kcal,
+                protein_g: d.totals?.protein_g,
+                meals: d.meals.map(
+                  (m) =>
+                    `${m.name}: ${m.items.join("; ")}${m.macros ? ` (${m.macros.kcal} kcal, ${m.macros.protein_g} g protein)` : ""}`,
+                ),
+              })),
+            }
+          : null,
         gyms: guest.gyms.map((g) => ({
           name: g.name,
           is_home: g.is_home,

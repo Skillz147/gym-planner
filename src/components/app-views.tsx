@@ -254,6 +254,7 @@ export function AppViews() {
           onClose={() => setDietOpen(false)}
           profile={guest.profile}
           dietPlan={guest.dietPlan}
+          preferences={guest.dietPreferences ?? []}
           onRefresh={refreshGuest}
         />
         <WeekReviewSheet

@@ -28,10 +28,14 @@ import {
   normalizeEquipmentTags,
 } from "@/lib/equipment-tags";
 import { inferCountryFromTimezone } from "@/lib/countries";
-import {
-  dietWeekKey,
-  generateWeeklyDietPlan,
-} from "@/lib/diet-generator";
+import { dietWeekKey } from "@/lib/diet-generator";
+import { buildCuratedPlan, defaultTrainingDays } from "@/lib/nutrition/generator";
+import { computeNutritionTargets } from "@/lib/nutrition/targets";
+import type {
+  DietPreference,
+  NutritionProfile,
+  ResolvedPlan,
+} from "@/lib/nutrition/types";
 import type {
   GuestCheckInState,
   GuestDietDay,
@@ -447,8 +451,91 @@ function syncTrainingSystem(store: GuestStore): boolean {
   return true;
 }
 
+/** Inputs the nutrition planner needs, derived from the local store. */
+export function dietInputsFromStore(store: GuestStore): {
+  profile: NutritionProfile;
+  preferences: DietPreference[];
+  trainingDays: number[];
+  fingerprint: string;
+} {
+  const p = store.profile;
+  const profile: NutritionProfile = {
+    goal: p.goal,
+    experience_level: p.experience_level,
+    days_per_week: p.days_per_week,
+    session_length_minutes: p.session_length_minutes,
+    height_cm: p.height_cm,
+    weight_kg: p.weight_kg,
+    age_years: p.age_years,
+    sex: p.sex,
+    country_code: p.country_code ?? null,
+  };
+  const preferences = [...(store.dietPreferences ?? [])];
+  // Booked weekdays (JS Sunday = 0) → Monday-first indices.
+  const booked = [
+    ...new Set(
+      store.sessions
+        .filter((s) => s.status === "planned" && !s.is_rest_day && s.recurrence)
+        .map((s) => (s.recurrence!.dayOfWeek + 6) % 7),
+    ),
+  ].sort();
+  const trainingDays = booked.length ? booked : defaultTrainingDays(p.days_per_week);
+  const fingerprint = JSON.stringify([
+    profile.goal,
+    profile.experience_level,
+    profile.days_per_week,
+    profile.height_cm,
+    profile.weight_kg,
+    profile.age_years,
+    profile.sex,
+    profile.country_code,
+    [...preferences].sort(),
+  ]);
+  return { profile, preferences, trainingDays, fingerprint };
+}
+
+function resolvedToGuestPlan(
+  plan: ResolvedPlan,
+  meta: { id: string; weekKey: string; fingerprint: string },
+): GuestDietPlan {
+  return {
+    id: meta.id,
+    title: plan.title,
+    goalNote: plan.goalNote,
+    country_code: null,
+    weekKey: meta.weekKey,
+    updated_at: new Date().toISOString(),
+    days: plan.days.map(
+      (d): GuestDietDay => ({
+        id: uuid(),
+        label: d.label,
+        training: d.training,
+        totals: d.totals,
+        meals: d.meals.map(
+          (m): GuestDietMeal => ({
+            id: uuid(),
+            name: m.name,
+            slot: m.slot,
+            items: m.items,
+            notes: m.note,
+            macros: m.macros,
+          }),
+        ),
+      }),
+    ),
+    shoppingNotes: plan.shoppingNotes,
+    targets: plan.targets,
+    source: plan.source,
+    tips: plan.tips,
+    preferences: plan.preferences,
+    fingerprint: meta.fingerprint,
+  };
+}
+
 /**
- * Auto-generate / roll weekly diet when missing, week changed, or country/goal drift.
+ * Auto-generate / roll weekly diet when missing, week changed, or profile /
+ * preferences drift. Builds the curated plan instantly (works offline); the
+ * diet sheet then asks the coach for a personalised week on top.
  * Returns true if the diet plan was written.
  */
 function ensureWeeklyDietOnStore(store: GuestStore, force = false): boolean {
@@ -456,12 +543,7 @@ function ensureWeeklyDietOnStore(store: GuestStore, force = false): boolean {
   const weekKey = dietWeekKey(store.profile.timezone);
   const plan = store.dietPlan;
   const country = store.profile.country_code ?? null;
-  const hasStaleCopy =
-    plan?.days?.some((d) =>
-      d.meals.some((m) =>
-        m.items.some((i) => /agege/i.test(i)),
-      ),
-    ) ?? false;
+  const inputs = dietInputsFromStore(store);
 
   const needs =
     force ||
@@ -470,38 +552,50 @@ function ensureWeeklyDietOnStore(store: GuestStore, force = false): boolean {
     plan.weekKey !== weekKey ||
     (plan.country_code ?? null) !== country ||
     !plan.days?.length ||
-    hasStaleCopy;
+    !plan.targets ||
+    (plan.source !== "coach" && plan.fingerprint !== inputs.fingerprint);
 
   if (!needs) return false;
 
-  const generated = generateWeeklyDietPlan({
-    country_code: country,
-    goal: store.profile.goal,
-    timezone: store.profile.timezone,
+  const curated = buildCuratedPlan({
+    profile: inputs.profile,
+    preferences: inputs.preferences,
+    trainingDays: inputs.trainingDays,
+    seed: weekKey,
   });
-  const days: GuestDietDay[] = generated.days.map((d) => ({
-    id: uuid(),
-    label: d.label,
-    meals: d.meals.map(
-      (m): GuestDietMeal => ({
-        id: uuid(),
-        name: m.name,
-        items: m.items,
-        notes: m.notes,
-      }),
-    ),
-  }));
   store.dietPlan = {
-    id: plan?.id ?? uuid(),
-    title: generated.title,
-    goalNote: generated.goalNote,
-    country_code: generated.country_code,
-    weekKey: generated.weekKey,
-    updated_at: new Date().toISOString(),
-    days,
-    shoppingNotes: generated.shoppingNotes,
+    ...resolvedToGuestPlan(curated, {
+      id: plan?.id ?? uuid(),
+      weekKey,
+      fingerprint: inputs.fingerprint,
+    }),
+    country_code: country,
   };
   return true;
+}
+
+/** Save a plan returned by the diet planner (AI or curated). */
+export async function saveResolvedDietPlan(plan: ResolvedPlan): Promise<GuestStore> {
+  const store = await loadGuestStore();
+  const inputs = dietInputsFromStore(store);
+  store.dietPlan = {
+    ...resolvedToGuestPlan(plan, {
+      id: store.dietPlan?.id ?? uuid(),
+      weekKey: dietWeekKey(store.profile.timezone),
+      fingerprint: inputs.fingerprint,
+    }),
+    country_code: store.profile.country_code ?? null,
+  };
+  await saveGuestStore(store);
+  return store;
+}
+
+/** Update diet filters; the next plan request uses them. */
+export async function setDietPreferences(prefs: DietPreference[]): Promise<GuestStore> {
+  const store = await loadGuestStore();
+  store.dietPreferences = [...new Set(prefs)];
+  await saveGuestStore(store);
+  return store;
 }
 
 /** Public: ensure this week's diet exists (client "cron" on open / schedule). */
@@ -874,8 +968,13 @@ export async function saveGuestDietPlan(input: {
     ),
   }));
 
+  const inputs = dietInputsFromStore(store);
   const plan: GuestDietPlan = {
     id: store.dietPlan?.id ?? uuid(),
+    targets: computeNutritionTargets(inputs.profile),
+    source: "coach",
+    fingerprint: inputs.fingerprint,
+    preferences: inputs.preferences,
     title: input.title.trim() || "Diet plan",
     goalNote: input.goalNote?.trim() || "",
     country_code:

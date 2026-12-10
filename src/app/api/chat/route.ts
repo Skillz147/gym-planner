@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { BUDDY_ACTION_PROTOCOL } from "@/lib/buddy-actions";
+import { NUTRITION_COACHING } from "@/lib/nutrition/guidance";
 import {
   checkInStateFromDb,
   formatCheckInContextForBuddy,
@@ -361,6 +362,8 @@ export async function POST(request: Request) {
     `You go by the trainer name "${trainerName}". Use that name when signing nudges/reminders (notification titles like "${trainerName}: …").`,
     "",
     BUDDY_ACTION_PROTOCOL,
+    "",
+    NUTRITION_COACHING,
     "",
     "---",
     "CONTEXT (read-only; confirm before changing schedule):",

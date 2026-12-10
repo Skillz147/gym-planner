@@ -36,6 +36,12 @@ export type BuddyAction =
       shopping_notes?: string[];
     }
   | {
+      type: "regenerate_diet";
+      /** Short note for the planner, e.g. "no fish on weekdays, more rice". */
+      request?: string;
+      preferences?: ("vegetarian" | "no_pork" | "no_dairy" | "budget")[];
+    }
+  | {
       type: "update_training";
       goal?: "general_fitness" | "fat_loss" | "muscle" | "strength";
       days_per_week?: number;
@@ -92,6 +98,12 @@ function isBuddyAction(v: unknown): v is BuddyAction {
   if (o.type === "set_diet_plan") {
     return typeof o.title === "string" && Array.isArray(o.days);
   }
+  if (o.type === "regenerate_diet") {
+    return (
+      (o.request === undefined || typeof o.request === "string") &&
+      (o.preferences === undefined || Array.isArray(o.preferences))
+    );
+  }
   if (o.type === "update_training") {
     return (
       o.goal !== undefined ||
@@ -138,6 +150,7 @@ ${BUDDY_ACTIONS_START}
   {"type":"schedule_nudge","when":"+2h","title":"...","body":"..."},
   {"type":"set_motivation","title":"...","body":"..."},
   {"type":"session_reminder","minutes_before":45,"title":"optional","body":"optional"},
+  {"type":"regenerate_diet","request":"more beans, no fish on weekdays","preferences":["no_pork"]},
   {"type":"set_diet_plan","title":"Lean week","goal_note":"Fat loss · local foods","days":[{"label":"Day 1","meals":[{"name":"Breakfast","items":["Eggs","Oats"]}]}],"shopping_notes":["Eggs","Beans"]},
   {"type":"update_training","goal":"muscle","days_per_week":4}
 ]
@@ -149,7 +162,8 @@ Rules for actions:
 - Use schedule_nudge for deferred daily check-in / streak protection / pep talks ("remind me to check in tonight", "+3h", "tomorrow_08:00")
 - Use set_motivation for a short home-screen line tied to their goal AND check-in/streak status when relevant
 - Use session_reminder relative to their next planned session
-- Use set_diet_plan when they ask for a diet / meal plan — foods MUST match CONTEXT.country (local staples, not foreign grocery brands they can't buy). Prefer a full week (7 days) with labels Mon–Sun or Day 1–7, 3–4 meals/day, short item names + shopping_notes.
+- Use regenerate_diet when they ask for a diet / meal plan, a new week, meal swaps, or a food preference change — the app plans a full macro-checked week from local foods (CONTEXT.country) and their targets. Put their wishes in "request"; set "preferences" only when they state a lasting rule (vegetarian, no_pork, no_dairy, budget) — it replaces the saved list.
+- Use set_diet_plan only when they dictate exact meals themselves — foods MUST match CONTEXT.country. 7 days labelled Monday–Sunday, Breakfast/Lunch/Dinner/Snack, items with portions (e.g. "Rice — 1½ cups").
 - Use update_training when they ask to change training purpose/goal/days/location — app rebuilds plan + schedule. Confirm briefly in the human message.
 - When CONTEXT.checkIn shows checked_today=false, prefer schedule_nudge / set_motivation that mention check-in or streak risk (respect accountability)
 - Prefer 0–2 actions; skip the block if none are needed

@@ -212,6 +212,23 @@ export async function applyBuddyActions(
       continue;
     }
 
+    if (action.type === "regenerate_diet") {
+      if (action.preferences) {
+        const { setDietPreferences } = await import("@/lib/guest/repository");
+        const allowed = ["vegetarian", "no_pork", "no_dairy", "budget"] as const;
+        await setDietPreferences(
+          action.preferences.filter((p): p is (typeof allowed)[number] =>
+            (allowed as readonly string[]).includes(p),
+          ),
+        );
+      }
+      const { requestDietPlan } = await import("@/lib/nutrition/client");
+      const next = await requestDietPlan({ request: action.request, fresh: true });
+      notes.push(next ? "Planned a fresh week of meals." : "Couldn't plan new meals right now — try again shortly.");
+      needsRefresh = Boolean(next);
+      continue;
+    }
+
     if (action.type === "update_training") {
       const { updateTrainingPurpose } = await import("@/lib/guest/repository");
       await updateTrainingPurpose({
@@ -326,7 +343,7 @@ export const TRAINER_QUICK_PROMPTS = [
     id: "diet",
     label: "Diet plan",
     prompt:
-      "Build me a practical 3–5 day diet plan using foods common in my country (see CONTEXT.country). Match my training goal. Save it with set_diet_plan. Keep meals local and affordable.",
+      "Plan my meals for this week with foods common in my country. Tell me my daily calories and protein, then rebuild the plan.",
   },
   {
     id: "purpose",

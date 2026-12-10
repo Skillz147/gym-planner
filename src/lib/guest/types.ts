@@ -29,17 +29,29 @@ export type GuestProfile = {
   onboarding_completed_at: string | null;
 };
 
+export type GuestMacros = {
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+};
+
 export type GuestDietMeal = {
   id: string;
   name: string;
   items: string[];
   notes?: string;
+  /** breakfast / lunch / dinner / snack (curated + AI plans). */
+  slot?: string;
+  macros?: GuestMacros;
 };
 
 export type GuestDietDay = {
   id: string;
   label: string;
   meals: GuestDietMeal[];
+  training?: boolean;
+  totals?: GuestMacros;
 };
 
 /** Country-aware meal plan — auto-generated weekly. */
@@ -53,6 +65,14 @@ export type GuestDietPlan = {
   updated_at: string;
   days: GuestDietDay[];
   shoppingNotes: string[];
+  /** Daily calorie + macro targets the plan was built for. */
+  targets?: import("@/lib/nutrition/types").NutritionTargets;
+  /** ai = coach-planned, curated = built-in planner, coach = written in chat. */
+  source?: "ai" | "curated" | "coach";
+  tips?: string[];
+  preferences?: import("@/lib/nutrition/types").DietPreference[];
+  /** Profile/preference snapshot — plan rebuilds when it drifts. */
+  fingerprint?: string;
 };
 
 export type GuestPlanDayExercise = {
@@ -199,6 +219,8 @@ export type GuestStore = {
   photoBlobs: Record<string, string>;
   /** Country-aware diet Buddy schedules/updates. */
   dietPlan: GuestDietPlan | null;
+  /** Diet filters (vegetarian, no pork, …) chosen on the diet sheet. */
+  dietPreferences?: import("@/lib/nutrition/types").DietPreference[];
   /** Keeps schedule/log densification in sync with journey phase. */
   journeySync?: GuestJourneySync;
   /** @deprecated migrated into gyms[].equipment */

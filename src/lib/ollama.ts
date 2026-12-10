@@ -111,3 +111,25 @@ export async function ollamaVisionIdentify(
   const json = (await res.json()) as { message?: { content?: string } };
   return json.message?.content ?? "";
 }
+/** Non-streaming JSON completion (structured planners). Throws on failure. */
+export async function ollamaChatJson(
+  messages: { role: string; content: string }[],
+  options?: { model?: string; temperature?: number },
+): Promise<string> {
+  if (!isOllamaConfigured()) throw new Error("ai-unavailable");
+  const env = getServerEnv();
+  const model = options?.model ?? env.OLLAMA_MODEL ?? "gpt-oss:20b";
+  const res = await fetchOllama("/api/chat", {
+    model,
+    messages,
+    stream: false,
+    format: "json",
+    think: /gpt-oss/i.test(model) ? "low" : undefined,
+    options: { temperature: options?.temperature ?? 0.6 },
+  });
+  if (!res.ok) throw new Error(`ai-status-${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const json = (await res.json()) as { message?: { content?: string } };
+  const content = json.message?.content ?? "";
+  if (!content.trim()) throw new Error("ai-empty");
+  return content;
+}
