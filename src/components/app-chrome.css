@@ -456,6 +456,11 @@
   background: var(--muted);
 }
 
+.gp-gym-sheet {
+  max-height: min(94dvh, 100%);
+  min-height: min(78dvh, 100%);
+}
+
 @media (min-width: 768px) {
   .gp-sheet-root {
     display: flex;
@@ -473,6 +478,12 @@
     border-bottom: 1px solid color-mix(in srgb, var(--primary) 18%, var(--border));
     border-radius: 1.5rem;
     box-shadow: 0 28px 80px rgba(0, 0, 0, 0.6);
+  }
+
+  .gp-gym-sheet {
+    width: min(34rem, calc(100vw - 3rem));
+    min-height: min(80dvh, 48rem);
+    max-height: min(88dvh, 54rem);
   }
 
   .gp-sheet-body {

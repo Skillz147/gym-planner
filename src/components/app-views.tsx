@@ -172,34 +172,25 @@ export function AppViews() {
 
   const rewardSnap = buildCheckInSnapshot(guest.checkIn, guest.profile.timezone);
   const logTarget = resolveActiveLogTarget(guest);
-  const hideChrome = gymModeOpen;
 
   return (
     <BuddyChatProvider>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        {!hideChrome && <DesktopNotice />}
+        <DesktopNotice />
 
         <div className="gp-desktop-shell">
-          {!hideChrome && <AppTabBar tab={tab} onChange={setTab} />}
+          <AppTabBar tab={tab} onChange={setTab} />
 
           <div className="gp-desktop-stage">
-            {!hideChrome && (
-              <AppHeader
-                onOpenRewards={() => setRewardsOpen(true)}
-                onOpenDiet={() => setDietOpen(true)}
-                prestige={rewardSnap.points}
-                trophyCount={rewardSnap.trophyCount}
-                hasDietPlan={Boolean(guest.dietPlan)}
-              />
-            )}
+            <AppHeader
+              onOpenRewards={() => setRewardsOpen(true)}
+              onOpenDiet={() => setDietOpen(true)}
+              prestige={rewardSnap.points}
+              trophyCount={rewardSnap.trophyCount}
+              hasDietPlan={Boolean(guest.dietPlan)}
+            />
 
-            <div
-              className={
-                hideChrome
-                  ? "min-h-0 flex-1 overflow-y-auto"
-                  : "gp-main--with-tabbar min-h-0 flex-1 overflow-y-auto"
-              }
-            >
+            <div className="gp-main--with-tabbar min-h-0 flex-1 overflow-y-auto">
               {tab === "home" && (
                 <HomeView
                   guest={guest}
@@ -296,7 +287,7 @@ export function AppViews() {
           />
         )}
 
-        {!hideChrome && <BuddyWidget />}
+        <BuddyWidget />
       </div>
     </BuddyChatProvider>
   );
