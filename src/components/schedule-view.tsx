@@ -295,7 +295,7 @@ function SessionDetailSheet({
           onClose={onClose}
         />
 
-        <div className="overflow-y-auto px-5 pb-5 pt-3">
+        <div className="overflow-y-auto px-5 pb-[calc(var(--sab)+0.75rem)] pt-3">
 
           <ol className="space-y-2.5">
             {rows.map(({ row, meta, index }) => (

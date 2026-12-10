@@ -165,6 +165,7 @@
     flex-shrink: 0;
     border-top: 0;
     border-right: 1px solid var(--border);
+    padding-bottom: 0;
     background: color-mix(in srgb, var(--card) 80%, var(--background));
   }
 
