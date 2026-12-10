@@ -256,7 +256,7 @@ export function BuddyWidget() {
           open={widgetOpen}
           onClose={() => setWidgetOpen(false)}
           closeLabel="Close chat"
-          panelClassName="bg-background px-4 pt-3 md:h-[min(88dvh,720px)]"
+          panelClassName="bg-background px-4 pt-3 md:h-[min(88svh,720px)]"
         >
           <BuddyChatPanel
             compact
