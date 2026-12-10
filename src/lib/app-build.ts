@@ -1,3 +1,6 @@
+/** Marketing/semver label (keep in sync with package.json). */
+export const APP_VERSION = "0.1.0";
+
 /** Build id baked into the client at deploy time. */
 export function clientBuildId(): string {
   return process.env.NEXT_PUBLIC_APP_BUILD_ID || "dev";

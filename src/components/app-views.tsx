@@ -47,6 +47,7 @@ import { GymMode } from "./gym-mode";
 import { SessionShareSheet } from "./session-share-sheet";
 import { WeekReviewSheet } from "./week-review-sheet";
 import { PwaRegister } from "./pwa-register";
+import { ProfileVersion } from "./profile-version";
 import { buildCheckInSnapshot } from "@/lib/check-in";
 import type { SessionShareInput } from "@/lib/session-share";
 import { isLocalSunday } from "@/lib/week-review";
@@ -981,6 +982,9 @@ function SettingsView({
             <PwaRegister />
           </div>
           <SiteFooterLinks className="pt-2" />
+          <div className="pt-3 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]">
+            <ProfileVersion />
+          </div>
         </div>
       </div>
 
