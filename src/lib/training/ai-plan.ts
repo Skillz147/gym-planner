@@ -392,6 +392,20 @@ export function validateAiProgram(input: {
       replacedDays += 1;
       continue;
     }
+    // Isolation work rarely needs more than 4 straight sets.
+    for (const e of day.exercises) {
+      const meta = EXERCISE_BY_ID.get(e.exercise_id);
+      if (meta && !meta.compound && !meta.timed && e.sets > 4) e.sets = 4;
+    }
+    // A short day: top it up from the curated day so the athlete's time is used well.
+    if (dayMinutes(day) < budget - 12) {
+      for (const extra of fallback.exercises) {
+        if (dayMinutes(day) >= budget - 8 || day.exercises.length >= 8) break;
+        if (day.exercises.some((e) => e.exercise_id === extra.exercise_id)) continue;
+        day.exercises.push({ ...extra });
+        if (dayMinutes(day) > budget + 3) day.exercises.pop();
+      }
+    }
     day.est_minutes = dayMinutes(day);
     days.push(day);
   }
@@ -410,8 +424,10 @@ export function validateAiProgram(input: {
       .map((l) => l.trim())
       .filter((l) => l.length >= 8 && l.length <= 180)
       .slice(0, max);
+  // Numbers in "why" come from the rules (the model's counts can drift);
+  // keep one short qualitative line from the coach if it adds something.
+  const coachLine = clean(parsed.data.rationale, 4).find((l) => !/\d/.test(l) && l.length <= 140);
   const rationale = [
-    ...clean(parsed.data.rationale, 2),
     ...programRationale({
       profile,
       split: curated.split,
@@ -420,6 +436,7 @@ export function validateAiProgram(input: {
       injuries,
       tags,
     }),
+    ...(coachLine ? [coachLine] : []),
   ].slice(0, 7);
   const tips = [...clean(parsed.data.tips, 3), ...trainingTips({ goal, level, injuries })];
   const seen = new Set<string>();
