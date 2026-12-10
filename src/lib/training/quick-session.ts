@@ -544,7 +544,7 @@ export function validateAiQuickSession(input: {
   }
   if (exercises.filter((e) => !EXERCISE_BY_ID.get(e.exercise_id)?.timed).length < 3) return null;
 
-  const rules = buildQuickSession({ profile: input.profile, request, fatigue: input.fatigue, known: input.known, seed: "ai-topup" });
+  const rules = buildQuickSession({ profile: input.profile, request, fatigue: [], known: input.known, seed: "ai-topup" });
   // Every requested area must be trained — top up from the rules session.
   for (const f of focus) {
     if (f === "full_body") continue;
@@ -564,20 +564,20 @@ export function validateAiQuickSession(input: {
     if (onTarget < Math.ceil(exercises.length / 2)) return null;
   }
 
-  fitToTime(exercises, minutes, partner, focusMuscles);
-  // Short session: top up from the rules version.
-  if (quickMinutes(exercises, partner) < minutes - 8) {
-    for (const extra of rules.exercises) {
-      if (quickMinutes(exercises, partner) >= minutes - 8 || exercises.length >= 8) break;
-      if (used.has(extra.exercise_id)) continue;
-      exercises.push({ ...extra });
-      used.add(extra.exercise_id);
-      if (quickMinutes(exercises, partner) > minutes + 3) {
-        exercises.pop();
-        used.delete(extra.exercise_id);
-      }
+  // Short session: top up with lifts from the rules version first (variety
+  // over piling sets onto one lift), then fit to the time.
+  for (const extra of rules.exercises) {
+    const short = quickMinutes(exercises, partner) < minutes - 8 || (minutes >= 40 && exercises.length < 4);
+    if (!short || exercises.length >= 8) break;
+    if (used.has(extra.exercise_id)) continue;
+    exercises.push({ ...extra });
+    used.add(extra.exercise_id);
+    if (quickMinutes(exercises, partner) > minutes + 3 && exercises.length > 4) {
+      exercises.pop();
+      used.delete(extra.exercise_id);
     }
   }
+  fitToTime(exercises, minutes, partner, focusMuscles);
   if (quickMinutes(exercises, partner) < minutes * 0.45) return null;
   applyFatigue(exercises, input.fatigue);
 
