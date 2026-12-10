@@ -202,7 +202,7 @@ function fitToTime(exercises: ProgramExercise[], minutes: number, partner: boole
     break;
   }
   guard = 0;
-  while (quickMinutes(exercises, partner) < minutes - 10 && guard++ < 8) {
+  while (quickMinutes(exercises, partner) < minutes - 8 && guard++ < 8) {
     const t = exercises.find((e) => e.sets < 5 && primaryHits(e.exercise_id, focusMuscles) && EXERCISE_BY_ID.get(e.exercise_id)?.compound) ??
       exercises.find((e) => e.sets < 4 && primaryHits(e.exercise_id, focusMuscles));
     if (!t) break;
@@ -324,8 +324,9 @@ export function buildQuickSession(input: {
   }
 
   const fatigue = input.fatigue ?? [];
-  applyFatigue(exercises, fatigue);
   fitToTime(exercises, minutes, partner, focusMuscles);
+  // Recovering muscles get less, even if that leaves a few minutes spare.
+  applyFatigue(exercises, fatigue);
   return finalize({
     label: quickLabel(focus),
     warmup: warmupFor({ exercises, injuries }),
@@ -563,10 +564,9 @@ export function validateAiQuickSession(input: {
     if (onTarget < Math.ceil(exercises.length / 2)) return null;
   }
 
-  applyFatigue(exercises, input.fatigue);
   fitToTime(exercises, minutes, partner, focusMuscles);
   // Short session: top up from the rules version.
-  if (quickMinutes(exercises, partner) < minutes - 12) {
+  if (quickMinutes(exercises, partner) < minutes - 8) {
     for (const extra of rules.exercises) {
       if (quickMinutes(exercises, partner) >= minutes - 8 || exercises.length >= 8) break;
       if (used.has(extra.exercise_id)) continue;
@@ -579,6 +579,7 @@ export function validateAiQuickSession(input: {
     }
   }
   if (quickMinutes(exercises, partner) < minutes * 0.45) return null;
+  applyFatigue(exercises, input.fatigue);
 
   const tip = parsed.data.tip?.trim();
   const label = parsed.data.label?.trim().slice(0, 40);

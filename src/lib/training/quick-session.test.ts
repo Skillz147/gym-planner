@@ -196,3 +196,27 @@ describe("extra session eases the next planned one", () => {
     expect(extraSessionAdjustment(store, { ...session, scheduled_at: "2026-12-13T17:00:00Z" }, day)).toBeNull();
   });
 });
+
+describe("short AI replies", () => {
+  it("are topped up toward the time budget, fatigue still eases recovering muscles", () => {
+    const json = {
+      exercises: [
+        { id: "ex-bench", sets: 3, reps: [8, 10], rest: 120 },
+        { id: "ex-db-shoulder-press", sets: 3, reps: [8, 10], rest: 120 },
+        { id: "ex-lateral-raise", sets: 3, reps: [12, 15], rest: 75 },
+      ],
+    };
+    const plain = validateAiQuickSession({ json, profile, request: chestShoulders, fatigue: [] })!;
+    expect(plain.est_minutes).toBeGreaterThanOrEqual(37);
+    expect(plain.est_minutes).toBeLessThanOrEqual(48);
+    const tired = validateAiQuickSession({
+      json,
+      profile,
+      request: chestShoulders,
+      fatigue: [{ muscle: "chest", sets: 4, hours_ago: 20 }],
+    })!;
+    expect(tired.exercises.find((e) => e.exercise_id === "ex-bench")!.sets).toBeLessThan(
+      plain.exercises.find((e) => e.exercise_id === "ex-bench")!.sets,
+    );
+  });
+});
