@@ -240,109 +240,115 @@ export function GymMode({
             </button>
           </div>
         ) : (
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-5 pt-3">
-            <div className="mb-4 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                disabled={exerciseIndex <= 0}
-                onClick={() => setExerciseIndex((i) => Math.max(0, i - 1))}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-border disabled:opacity-30"
-                aria-label="Previous exercise"
-              >
-                <ChevronLeft className="h-5 w-5" />
-              </button>
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Lift {exerciseIndex + 1} / {exercises.length}
+          <>
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3">
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  disabled={exerciseIndex <= 0}
+                  onClick={() => setExerciseIndex((i) => Math.max(0, i - 1))}
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-border disabled:opacity-30"
+                  aria-label="Previous exercise"
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Lift {exerciseIndex + 1} / {exercises.length}
+                </p>
+                <button
+                  type="button"
+                  disabled={exerciseIndex >= exercises.length - 1}
+                  onClick={() =>
+                    setExerciseIndex((i) =>
+                      Math.min(exercises.length - 1, i + 1),
+                    )
+                  }
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-border disabled:opacity-30"
+                  aria-label="Next exercise"
+                >
+                  <ChevronRight className="h-5 w-5" />
+                </button>
+              </div>
+
+              <h2 className="font-display text-3xl font-bold tracking-tight">
+                {current.meta?.name ?? "Exercise"}
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {current.row.target_sets} sets · {current.row.reps_min}–
+                {current.row.reps_max} reps · {current.row.rest_seconds}s rest
               </p>
-              <button
-                type="button"
-                disabled={exerciseIndex >= exercises.length - 1}
-                onClick={() =>
-                  setExerciseIndex((i) => Math.min(exercises.length - 1, i + 1))
-                }
-                className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-border disabled:opacity-30"
-                aria-label="Next exercise"
-              >
-                <ChevronRight className="h-5 w-5" />
-              </button>
+
+              <div className="mt-4 flex flex-wrap gap-1.5">
+                {Array.from({ length: current.row.target_sets }, (_, i) => {
+                  const set = done[i];
+                  return (
+                    <span
+                      key={i}
+                      className={cn(
+                        "inline-flex min-w-[3.25rem] items-center justify-center rounded-xl px-2 py-2 text-xs font-semibold",
+                        set
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-muted text-muted-foreground",
+                      )}
+                    >
+                      {set ? (
+                        <>
+                          <Check className="mr-1 h-3 w-3" />
+                          {set.weight_kg}
+                          {unit}×{set.reps}
+                        </>
+                      ) : (
+                        `Set ${i + 1}`
+                      )}
+                    </span>
+                  );
+                })}
+              </div>
+
+              <div className="mt-6 grid grid-cols-2 gap-3">
+                <label className="text-xs font-medium text-muted-foreground">
+                  Weight ({unit})
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    className="mt-2 w-full rounded-2xl border border-border bg-background px-4 py-4 text-2xl font-bold tabular-nums text-foreground"
+                    value={vals.weight}
+                    onChange={(e) =>
+                      setInputs((prev) => ({
+                        ...prev,
+                        [current.row.exercise_id]: {
+                          ...vals,
+                          weight: Number(e.target.value),
+                        },
+                      }))
+                    }
+                  />
+                </label>
+                <label className="text-xs font-medium text-muted-foreground">
+                  Reps
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    className="mt-2 w-full rounded-2xl border border-border bg-background px-4 py-4 text-2xl font-bold tabular-nums text-foreground"
+                    value={vals.reps}
+                    onChange={(e) =>
+                      setInputs((prev) => ({
+                        ...prev,
+                        [current.row.exercise_id]: {
+                          ...vals,
+                          reps: Number(e.target.value),
+                        },
+                      }))
+                    }
+                  />
+                </label>
+              </div>
+              <p className="mt-3 pb-2 text-xs text-muted-foreground">
+                {tip.note}
+              </p>
             </div>
 
-            <h2 className="font-display text-3xl font-bold tracking-tight">
-              {current.meta?.name ?? "Exercise"}
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {current.row.target_sets} sets · {current.row.reps_min}–
-              {current.row.reps_max} reps · {current.row.rest_seconds}s rest
-            </p>
-
-            <div className="mt-4 flex flex-wrap gap-1.5">
-              {Array.from({ length: current.row.target_sets }, (_, i) => {
-                const set = done[i];
-                return (
-                  <span
-                    key={i}
-                    className={cn(
-                      "inline-flex min-w-[3.25rem] items-center justify-center rounded-xl px-2 py-2 text-xs font-semibold",
-                      set
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-muted text-muted-foreground",
-                    )}
-                  >
-                    {set ? (
-                      <>
-                        <Check className="mr-1 h-3 w-3" />
-                        {set.weight_kg}
-                        {unit}×{set.reps}
-                      </>
-                    ) : (
-                      `Set ${i + 1}`
-                    )}
-                  </span>
-                );
-              })}
-            </div>
-
-            <div className="mt-6 grid grid-cols-2 gap-3">
-              <label className="text-xs font-medium text-muted-foreground">
-                Weight ({unit})
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  className="mt-2 w-full rounded-2xl border border-border bg-background px-4 py-4 text-2xl font-bold tabular-nums text-foreground"
-                  value={vals.weight}
-                  onChange={(e) =>
-                    setInputs((prev) => ({
-                      ...prev,
-                      [current.row.exercise_id]: {
-                        ...vals,
-                        weight: Number(e.target.value),
-                      },
-                    }))
-                  }
-                />
-              </label>
-              <label className="text-xs font-medium text-muted-foreground">
-                Reps
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  className="mt-2 w-full rounded-2xl border border-border bg-background px-4 py-4 text-2xl font-bold tabular-nums text-foreground"
-                  value={vals.reps}
-                  onChange={(e) =>
-                    setInputs((prev) => ({
-                      ...prev,
-                      [current.row.exercise_id]: {
-                        ...vals,
-                        reps: Number(e.target.value),
-                      },
-                    }))
-                  }
-                />
-              </label>
-            </div>
-            <p className="mt-3 text-xs text-muted-foreground">{tip.note}</p>
-
-            <div className="mt-auto space-y-3 pt-8">
+            <div className="shrink-0 space-y-2.5 border-t border-border px-5 pb-5 pt-3">
               <button
                 type="button"
                 onClick={logSet}
@@ -369,7 +375,7 @@ export function GymMode({
                 {pending ? "Saving…" : "Finish session"}
               </button>
             </div>
-          </div>
+          </>
         )}
     </SheetFrame>
   );
