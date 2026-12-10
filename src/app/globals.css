@@ -85,16 +85,23 @@ select {
 /*
  * Safe areas (iPhone notch / Dynamic Island / home indicator).
  * App shell is position:fixed; inset:0 so viewport-fit=cover fills the real screen.
- * Always add a minimum pad beyond the inset so chrome never feels flush.
+ *
+ * Tab bar must keep icon+label fully above the home indicator. Use a hard floor
+ * so Safari / PWA never sit flush even when env(safe-area) reports 0.
  */
 :root {
   --sat: env(safe-area-inset-top, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
   --sal: env(safe-area-inset-left, 0px);
   --sar: env(safe-area-inset-right, 0px);
-  /* Tab bar row height (icons + labels), not including home-indicator inset. */
-  --tabbar-h: 4rem;
+  /* Icon + label row only (no home-indicator). */
+  --tabbar-content-h: 3.5rem;
+  /* Space under labels: home indicator + breathing room. */
+  --tabbar-safe-bottom: max(1.75rem, calc(var(--sab) + 0.5rem));
+  /* Total chrome height for scroll padding / FAB offset. */
+  --tabbar-h: calc(var(--tabbar-content-h) + var(--tabbar-safe-bottom));
   --header-h: 3.25rem;
+  --header-safe-top: max(0.75rem, calc(var(--sat) + 0.25rem));
 }
 
 html {
@@ -106,31 +113,29 @@ html {
   inset: 0;
 }
 
-/* Header: safe-area + comfortable gap under status bar / Dynamic Island. */
 @utility pt-safe {
-  padding-top: max(var(--sat), 0.75rem);
+  padding-top: var(--header-safe-top);
 }
 @utility top-safe {
   top: var(--sat);
 }
 
-/* Tab bar / sheets: safe-area + gap above home indicator. */
 @utility pb-safe {
-  padding-bottom: max(var(--sab), 0.75rem);
+  padding-bottom: var(--tabbar-safe-bottom);
 }
 
 /* Scroll areas that sit above the bottom tab bar. */
 @utility pb-tabbar {
-  padding-bottom: calc(var(--tabbar-h) + max(var(--sab), 0.75rem) + 1.25rem);
+  padding-bottom: calc(var(--tabbar-h) + 1.25rem);
 }
 
 /* Floating controls (buddy button, prompts) above the bottom tab bar. */
 @utility bottom-above-tabbar {
-  bottom: calc(var(--tabbar-h) + max(var(--sab), 0.75rem) + 0.85rem);
+  bottom: calc(var(--tabbar-h) + 0.75rem);
 }
 
 /* Full-screen pages (about, legal, earn) that scroll on their own. */
 @utility page-safe {
-  padding-top: calc(max(var(--sat), 0.75rem) + 2rem);
-  padding-bottom: calc(max(var(--sab), 0.75rem) + 2rem);
+  padding-top: calc(var(--header-safe-top) + 2rem);
+  padding-bottom: calc(var(--tabbar-safe-bottom) + 2rem);
 }

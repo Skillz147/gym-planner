@@ -288,12 +288,10 @@ export function AppViews() {
     {!hideChrome && <BuddyWidget />}
     {!hideChrome && (
     <nav
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-border/80 bg-background/95 backdrop-blur-md"
-      style={{
-        paddingBottom: "max(env(safe-area-inset-bottom, 0px), 12px)",
-      }}
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-border/80 bg-background/95 backdrop-blur-md pb-safe"
+      aria-label="Main"
     >
-      <div className="mx-auto flex h-[var(--tabbar-h)] max-w-lg items-stretch">
+      <div className="mx-auto flex h-[var(--tabbar-content-h)] max-w-lg items-stretch gap-1 px-2 pt-1">
         {(
           [
             ["home", "Home", Home],
@@ -301,20 +299,29 @@ export function AppViews() {
             ["log", "Log", ClipboardList],
             ["equipment", "Gears", Wrench],
           ] as const
-        ).map(([id, label, Icon]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setTab(id)}
-            className={cn(
-              "flex flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium",
-              tab === id ? "text-primary" : "text-muted-foreground",
-            )}
-          >
-            <Icon className="h-5 w-5" strokeWidth={tab === id ? 2.25 : 1.75} />
-            {label}
-          </button>
-        ))}
+        ).map(([id, label, Icon]) => {
+          const active = tab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setTab(id)}
+              className={cn(
+                "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[10px] font-semibold leading-none tracking-wide",
+                active
+                  ? "bg-primary/15 text-primary"
+                  : "text-muted-foreground",
+              )}
+            >
+              <Icon
+                className="h-5 w-5 shrink-0"
+                strokeWidth={active ? 2.35 : 1.75}
+                aria-hidden
+              />
+              <span className="truncate">{label}</span>
+            </button>
+          );
+        })}
       </div>
     </nav>
     )}
