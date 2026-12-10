@@ -41,14 +41,12 @@
   margin: 0;
   border-top: 1px solid var(--border);
   background: var(--background);
-  /* Fill the home-indicator band so nothing black peeks under the tabs */
-  padding-bottom: constant(safe-area-inset-bottom);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 .gp-tabbar__row {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
+  /* Short row + flex-end icons so the nav sits low over the home indicator */
   height: 2.85rem;
   width: 100%;
   max-width: 32rem;
