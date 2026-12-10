@@ -75,7 +75,6 @@ export function DietSheet({
           title="Weekly diet"
           subtitle="Local foods matched to your goal — rebuilds each week."
           meta={[
-            country,
             goal,
             ...(dietPlan?.weekKey ? [dietPlan.weekKey] : []),
           ]}
