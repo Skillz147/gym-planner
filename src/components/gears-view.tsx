@@ -11,6 +11,7 @@ import {
   ImagePlus,
   Plus,
   Sparkles,
+  Star,
   Trash2,
   Wrench,
 } from "lucide-react";
@@ -23,8 +24,17 @@ import {
   addGymEquipment,
   deleteGuestGym,
   deleteGymEquipment,
+  setDefaultGym,
+  updateGuestGym,
   updateGymEquipment,
 } from "@/lib/guest/repository";
+import { placeSummary } from "@/lib/training/places";
+import {
+  EQUIPMENT_ACCESS,
+  EQUIPMENT_ACCESS_LABELS,
+  type EquipmentAccess,
+} from "@/lib/training/types";
+import { ChipGroup } from "./ui/chip-group";
 import type { GuestEquipment, GuestGym, GuestStore } from "@/lib/guest/types";
 import { compressImageFile, readFileAsDataUrl } from "@/lib/image-compress";
 import { cn } from "@/lib/utils";
@@ -132,7 +142,7 @@ function GymListView({
         <div>
           <h2 className="font-display text-2xl font-bold tracking-tight">Gears</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Gyms you train at — open one to manage its equipment.
+            Places you train — your coach only plans moves you can do at each one.
           </p>
         </div>
         <button
@@ -147,7 +157,7 @@ function GymListView({
 
       <section className="space-y-2">
         <h3 className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-          Gyms · {gyms.length}
+          Places · {gyms.length}
         </h3>
 
         {gyms.length === 0 ? (
@@ -183,11 +193,17 @@ function GymListView({
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{gym.name}</p>
+                    <p className="flex items-center gap-1.5 truncate font-semibold">
+                      <span className="truncate">{gym.name}</span>
+                      {gym.is_default ? (
+                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                          <Star className="h-2.5 w-2.5" aria-hidden />
+                          Default
+                        </span>
+                      ) : null}
+                    </p>
                     <p className="text-xs text-muted-foreground">
-                      {gym.equipment.length === 0
-                        ? "No equipment yet"
-                        : `${gym.equipment.length} piece${gym.equipment.length === 1 ? "" : "s"}`}
+                      {placeSummary(gym)}
                       {gym.is_home ? " · Home" : ""}
                     </p>
                   </div>
@@ -246,19 +262,23 @@ function AddGymSheet({
 }) {
   const [name, setName] = useState("");
   const [isHome, setIsHome] = useState(false);
+  const [base, setBase] = useState<EquipmentAccess | null>(null);
+  const [makeDefault, setMakeDefault] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setName("");
     setIsHome(false);
+    setBase(null);
+    setMakeDefault(false);
   }, [open]);
 
   async function createGym() {
     if (!name.trim() || busy) return;
     setBusy(true);
     try {
-      await addGuestGym({ name: name.trim(), is_home: isHome });
+      await addGuestGym({ name: name.trim(), is_home: isHome, base_access: base, make_default: makeDefault });
       await onRefresh();
       onClose();
     } finally {
@@ -270,7 +290,7 @@ function AddGymSheet({
     <SheetShell
       open={open}
       title="Add a gym"
-      subtitle="A place you train — home, club, hotel, etc."
+      subtitle="A place you train — home, club, a friend's gym, hotel."
       onClose={onClose}
     >
       <label className="block text-sm">
@@ -294,6 +314,23 @@ function AddGymSheet({
           className="size-4 rounded border-border"
         />
         This is a home setup
+      </label>
+      <ChipGroup<EquipmentAccess>
+        label="What's there? (optional)"
+        hint="A starting point — scanned gear adds to it."
+        options={EQUIPMENT_ACCESS.map((e) => ({ value: e, label: EQUIPMENT_ACCESS_LABELS[e].label }))}
+        value={base ? [base] : []}
+        onChange={(next) => setBase(next[next.length - 1] ?? null)}
+        columns={2}
+      />
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={makeDefault}
+          onChange={(e) => setMakeDefault(e.target.checked)}
+          className="size-4 rounded border-border"
+        />
+        Plan my weekly program here
       </label>
       <button
         type="button"
@@ -356,7 +393,7 @@ function GymDetailView({
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-2xl font-bold tracking-tight">{gym.name}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Equipment at this gym — snap, confirm, save.
+            Snap the gear here — your coach plans with exactly what this place has.
           </p>
         </div>
         <button
@@ -368,6 +405,8 @@ function GymDetailView({
           Add
         </button>
       </div>
+
+      <PlaceSettings gym={gym} onRefresh={onRefresh} />
 
       {!ollamaEnabled && (
         <NotConfigured
@@ -494,6 +533,48 @@ function GymDetailView({
   );
 }
 
+function PlaceSettings({ gym, onRefresh }: { gym: GuestGym; onRefresh: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  async function run(fn: () => Promise<unknown>) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await fn();
+      await onRefresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="space-y-3 rounded-3xl border border-border bg-card p-4">
+      {gym.is_default ? (
+        <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+          <Star className="h-3.5 w-3.5" aria-hidden />
+          Your weekly program is planned for this place
+        </p>
+      ) : (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void run(() => setDefaultGym(gym.id))}
+          className="inline-flex items-center gap-1.5 rounded-2xl border border-primary/40 bg-primary/10 px-3 py-2 text-xs font-semibold text-primary disabled:opacity-50"
+        >
+          <Star className="h-3.5 w-3.5" aria-hidden />
+          Plan my weekly program here
+        </button>
+      )}
+      <ChipGroup<EquipmentAccess>
+        label="Base setup"
+        hint="Optional — scanned gear below adds to it."
+        options={EQUIPMENT_ACCESS.map((e) => ({ value: e, label: EQUIPMENT_ACCESS_LABELS[e].label }))}
+        value={gym.base_access ? [gym.base_access] : []}
+        onChange={(next) => void run(() => updateGuestGym(gym.id, { base_access: next[next.length - 1] ?? null }))}
+        columns={2}
+      />
+    </section>
+  );
+}
+
 function EquipmentSheet({
   open,
   gymId,
@@ -519,6 +600,7 @@ function EquipmentSheet({
   const [identifying, setIdentifying] = useState(false);
   const [identifyError, setIdentifyError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [extras, setExtras] = useState<(IdentifySuggestion & { on: boolean })[]>([]);
 
   useEffect(() => {
     if (!open) return;
@@ -533,6 +615,7 @@ function EquipmentSheet({
     setIdentifiedByAi(existing?.identified_by_ai ?? false);
     setIdentifying(false);
     setIdentifyError(null);
+    setExtras([]);
   }, [open, existing]);
 
   useEffect(() => {
@@ -576,9 +659,13 @@ function EquipmentSheet({
         setIdentifyError("Couldn’t identify this photo — edit fields manually.");
         return;
       }
-      const json = (await res.json()) as { suggestion?: IdentifySuggestion };
-      const suggestion = json.suggestion;
-      if (!suggestion) {
+      const json = (await res.json()) as {
+        suggestion?: IdentifySuggestion;
+        suggestions?: IdentifySuggestion[];
+      };
+      const suggestion = json.suggestions?.[0] ?? json.suggestion;
+      setExtras((json.suggestions ?? []).slice(1).map((x) => ({ ...x, on: true })));
+      if (!suggestion || (!suggestion.equipment_tags?.length && suggestion.name === "Unknown equipment")) {
         setIdentifyError("No clear match — correct the fields below.");
         return;
       }
@@ -622,6 +709,15 @@ function EquipmentSheet({
           confirmed: true,
           photoDataUrl,
         });
+        for (const x of extras.filter((e) => e.on)) {
+          await addGymEquipment(gymId, {
+            name: x.name,
+            category: x.category,
+            equipment_tags: x.equipment_tags,
+            identified_by_ai: true,
+            confirmed: true,
+          });
+        }
       }
       await onRefresh();
       onClose();
@@ -701,6 +797,34 @@ function EquipmentSheet({
         </p>
       )}
 
+      {extras.length > 0 && !existing ? (
+        <div>
+          <p className="text-sm">Also spotted</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {extras.map((x, i) => (
+              <button
+                key={`${x.name}-${i}`}
+                type="button"
+                aria-pressed={x.on}
+                onClick={() =>
+                  setExtras((prev) => prev.map((e, j) => (j === i ? { ...e, on: !e.on } : e)))
+                }
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors",
+                  x.on
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border bg-background text-muted-foreground",
+                )}
+              >
+                {x.on && <Check className="h-3 w-3" aria-hidden />}
+                {x.name}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1 text-[11px] text-muted-foreground">Ticked items are saved too.</p>
+        </div>
+      ) : null}
+
       <label className="block text-sm">
         Name
         <input
@@ -752,7 +876,11 @@ function EquipmentSheet({
         onClick={() => void save()}
         className="w-full rounded-2xl bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50"
       >
-        {existing ? "Save changes" : "Save to gym"}
+        {existing
+          ? "Save changes"
+          : extras.some((e) => e.on)
+            ? `Save ${1 + extras.filter((e) => e.on).length} items`
+            : "Save to gym"}
       </button>
     </SheetShell>
   );

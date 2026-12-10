@@ -25,6 +25,8 @@ const bodySchema = z.object({
     training_location: z.enum(["gym", "home"]).nullable().optional(),
     partner: z.boolean().optional(),
     note: z.string().max(300).optional(),
+    equipment_tags: z.array(z.string().max(32)).max(40).optional(),
+    place_name: z.string().max(60).nullable().optional(),
   }),
   fatigue: z
     .array(z.object({ muscle: z.enum(MUSCLES), sets: z.number(), hours_ago: z.number() }))
@@ -60,6 +62,8 @@ export async function POST(request: Request) {
     training_location: body.request.training_location ?? profile.training_location,
     partner: Boolean(body.request.partner),
     note: body.request.note?.trim() || undefined,
+    equipment_tags: body.request.equipment_tags?.length ? body.request.equipment_tags : undefined,
+    place_name: body.request.place_name ?? null,
   };
   const fatigue = body.fatigue ?? [];
   const known = body.known ?? [];

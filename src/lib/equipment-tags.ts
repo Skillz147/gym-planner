@@ -9,6 +9,8 @@ export const EQUIPMENT_TAG_OPTIONS = [
   "bench",
   "rack",
   "pull_up_bar",
+  "dip_bars",
+  "trap_bar",
   "band",
   "bodyweight",
   "cardio",
@@ -49,7 +51,67 @@ const ALIASES: Record<string, EquipmentTag> = {
   bw: "bodyweight",
   none: "bodyweight",
   free_weights: "dumbbell",
+  "adjustable dumbbells": "dumbbell",
+  "dumbbell rack": "dumbbell",
+  "barbells": "barbell",
+  "ez bar": "barbell",
+  "weight plates": "barbell",
+  plates: "barbell",
+  "flat bench": "bench",
+  "adjustable bench": "bench",
+  "incline bench": "bench",
+  "weight bench": "bench",
+  benches: "bench",
+  "cable crossover": "cable_machine",
+  "functional trainer": "cable_machine",
+  "lat pulldown": "cable_machine",
+  "cable station": "cable_machine",
+  "leg press": "machine",
+  "selectorized machine": "machine",
+  "chest press machine": "machine",
+  "leg extension": "machine",
+  "leg curl": "machine",
+  "pec deck": "machine",
+  machines: "machine",
+  "smith machine": "smith_machine",
+  smith: "smith_machine",
+  "hex bar": "trap_bar",
+  "trap bar": "trap_bar",
+  dips: "dip_bars",
+  "dip station": "dip_bars",
+  "dip bars": "dip_bars",
+  "pull up station": "pull_up_bar",
+  "power tower": "pull_up_bar",
+  "pullup bar": "pull_up_bar",
+  "chin-up bar": "pull_up_bar",
+  "half rack": "rack",
+  "squat stand": "rack",
+  "kettle bell": "kettlebell",
+  "mini band": "band",
+  "loop band": "band",
+  "resistance bands": "band",
+  "cardio machine": "cardio",
+  "exercise bike": "cardio",
+  "stationary bike": "cardio",
+  "rowing machine": "cardio",
+  "stair climber": "cardio",
 };
+
+const KEYWORDS: [RegExp, EquipmentTag][] = [
+  [/smith/, "smith_machine"],
+  [/trap bar|hex bar/, "trap_bar"],
+  [/dumb ?bell/, "dumbbell"],
+  [/kettle ?bell/, "kettlebell"],
+  [/barbell|olympic bar|plates?\b/, "barbell"],
+  [/cable|pulley|crossover|pulldown/, "cable_machine"],
+  [/rack|cage|squat stand/, "rack"],
+  [/bench/, "bench"],
+  [/pull ?-?up|chin ?-?up/, "pull_up_bar"],
+  [/\bdips?\b/, "dip_bars"],
+  [/band/, "band"],
+  [/treadmill|bike|rower|rowing|elliptical|stair|cardio/, "cardio"],
+  [/machine|press station|leg press|leg curl|leg extension|pec deck/, "machine"],
+];
 
 function slugifyTag(raw: string): string {
   return raw
@@ -74,6 +136,7 @@ export function normalizeEquipmentTag(raw: string): EquipmentTag | null {
   if (ALIASES[slug]) return ALIASES[slug];
   const spaced = cleaned.replace(/_/g, " ");
   if (ALIASES[spaced]) return ALIASES[spaced];
+  for (const [re, tag] of KEYWORDS) if (re.test(spaced)) return tag;
   return null;
 }
 

@@ -191,6 +191,10 @@ export type GuestGym = {
   is_home: boolean;
   notes?: string;
   equipment: GuestEquipment[];
+  /** Optional starting point ("Full gym" …); scanned gear adds to it. */
+  base_access?: import("@/lib/training/types").EquipmentAccess | null;
+  /** The place the weekly program is planned for. */
+  is_default?: boolean;
 };
 
 export type CheckInRewardId =

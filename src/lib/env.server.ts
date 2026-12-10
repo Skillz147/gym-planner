@@ -37,7 +37,7 @@ export function getServerEnv(): ServerEnv {
       VAPID_SUBJECT: env(process.env.VAPID_SUBJECT),
       OLLAMA_BASE_URL: env(process.env.OLLAMA_BASE_URL),
       OLLAMA_MODEL: env(process.env.OLLAMA_MODEL) ?? "gpt-oss:20b",
-      OLLAMA_VISION_MODEL: env(process.env.OLLAMA_VISION_MODEL) ?? "llava",
+      OLLAMA_VISION_MODEL: env(process.env.OLLAMA_VISION_MODEL) ?? "gemma4:31b",
       OLLAMA_API_KEY: env(process.env.OLLAMA_API_KEY),
       CRON_SECRET: env(process.env.CRON_SECRET),
       CRON_JOB_API_KEY: env(process.env.CRON_JOB_API_KEY),

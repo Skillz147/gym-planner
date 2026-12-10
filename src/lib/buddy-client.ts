@@ -310,25 +310,51 @@ export async function applyBuddyActions(
         import("@/lib/training/quick-session"),
       ]);
       const store = await loadGuestStore();
-      const base = quickDefaults(store);
-      const access = action.equipment_access ?? base.equipment_access;
+      const { findPlace } = await import("@/lib/training/places");
+      const { withPlace, withPreset } = await import("@/lib/training/client");
+      const { normalizeEquipmentTags } = await import("@/lib/equipment-tags");
+      let base = quickDefaults(store);
+      const place = findPlace(store, action.place ?? null);
+      const tags = normalizeEquipmentTags(action.equipment_tags ?? []);
+      if (place) base = withPlace(base, place);
+      else if (tags.length) {
+        base = {
+          ...withPreset(base, action.equipment_access ?? "dumbbells"),
+          equipment_access: action.equipment_access ?? null,
+          equipment_tags: tags,
+          place_name: action.place ?? null,
+        };
+      } else if (action.equipment_access) {
+        base = { ...withPreset(base, action.equipment_access), place_name: action.place ?? null };
+      }
       const { plan } = await requestQuickSession({
         ...base,
         focus: normalizeQuickFocus(action.focus ?? []),
         minutes: action.minutes ? Math.min(120, Math.max(15, Math.round(action.minutes))) : base.minutes,
         partner: Boolean(action.partner),
-        equipment_access: access,
-        training_location:
-          action.equipment_access
-            ? access === "full_gym" || access === "basic_gym"
-              ? "gym"
-              : "home"
-            : base.training_location,
         note: action.note?.slice(0, 200),
       });
-      notes.push(`${plan.label} session ready — ${plan.exercises.length} lifts, about ${plan.est_minutes} min. Opening Gym Mode.`);
+      notes.push(
+        `${plan.label} session ready${plan.place_name ? ` for ${plan.place_name}` : ""} — ${plan.exercises.length} lifts, about ${plan.est_minutes} min. Opening Gym Mode.`,
+      );
       needsRefresh = true;
       quickReady = true;
+      continue;
+    }
+
+    if (action.type === "set_default_place") {
+      const [{ loadGuestStore, setDefaultGym }, { findPlace }] = await Promise.all([
+        import("@/lib/guest/repository"),
+        import("@/lib/training/places"),
+      ]);
+      const place = findPlace(await loadGuestStore(), action.place);
+      if (place) {
+        await setDefaultGym(place.id);
+        notes.push(`Your weekly program now plans for ${place.name}.`);
+        needsRefresh = true;
+      } else {
+        notes.push(`Couldn't find a saved place called ${action.place} — add it in Gears.`);
+      }
       continue;
     }
 

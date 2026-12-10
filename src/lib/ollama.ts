@@ -92,25 +92,42 @@ export async function ollamaChatStream(
   return fetchOllama("/api/chat", { model, messages, stream: true });
 }
 
+/** Vision models tried in order (Ollama Cloud retires models over time). */
+export const VISION_MODEL_FALLBACKS = ["gemma4:31b", "kimi-k2.6", "mistral-large-4", "glm-5.4"];
+
 export async function ollamaVisionIdentify(
   imageBase64: string,
   prompt: string,
-): Promise<string> {
+): Promise<{ content: string; model: string }> {
   if (!isOllamaConfigured()) {
-    throw new Error("Ollama vision is not configured. Set OLLAMA_API_KEY for Ollama Cloud.");
+    throw new Error("vision-unavailable");
   }
-  const env = getServerEnv();
-  const model = env.OLLAMA_VISION_MODEL ?? "llava";
-
-  const res = await fetchOllama("/api/chat", {
-    model,
-    messages: [{ role: "user", content: prompt, images: [imageBase64] }],
-    stream: false,
-  });
-  if (!res.ok) throw new Error(await res.text());
-  const json = (await res.json()) as { message?: { content?: string } };
-  return json.message?.content ?? "";
+  const preferred = getServerEnv().OLLAMA_VISION_MODEL?.trim();
+  const models = [...new Set([...(preferred ? [preferred] : []), ...VISION_MODEL_FALLBACKS])];
+  let lastError = "vision-empty";
+  for (const model of models) {
+    const res = await fetchOllama("/api/chat", {
+      model,
+      messages: [{ role: "user", content: prompt, images: [imageBase64] }],
+      stream: false,
+      format: "json",
+      options: { temperature: 0.2 },
+      ...(/gemma|kimi|glm|mistral/i.test(model) ? { think: false } : {}),
+    });
+    if (!res.ok) {
+      lastError = `${model}: ${res.status} ${(await res.text()).slice(0, 160)}`;
+      console.warn("[ollama-vision]", lastError);
+      continue;
+    }
+    const json = (await res.json()) as { message?: { content?: string; thinking?: string } };
+    const content = json.message?.content || json.message?.thinking || "";
+    if (content.includes("{")) return { content, model };
+    lastError = `${model}: no json`;
+    console.warn("[ollama-vision]", lastError, content.slice(0, 120));
+  }
+  throw new Error(lastError);
 }
+
 /** Non-streaming JSON completion (structured planners). Throws on failure. */
 export async function ollamaChatJson(
   messages: { role: string; content: string }[],

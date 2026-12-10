@@ -1,13 +1,15 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { AlertTriangle, Users, Zap } from "lucide-react";
+import { AlertTriangle, Building2, Home, MapPin, Plus, Users, Zap } from "lucide-react";
 import { SheetFrame } from "./sheet-frame";
 import { SheetHeader } from "./sheet-header";
 import { ChipGroup } from "./ui/chip-group";
 import { SpinIcon } from "./coach-ui";
 import type { GuestStore } from "@/lib/guest/types";
-import { quickDefaults, requestQuickSession } from "@/lib/training/client";
+import { quickDefaults, requestQuickSession, withPlace, withPreset } from "@/lib/training/client";
+import { addGuestGym } from "@/lib/guest/repository";
+import { findPlace, placeSummary } from "@/lib/training/places";
 import { fatigueCheck, fatigueNote } from "@/lib/training/quick-session";
 import { toLoggedSessions } from "@/lib/training/store";
 import {
@@ -31,25 +33,56 @@ export function TrainNowSheet({
   prefill,
   onClose,
   onReady,
+  onPlacesChanged,
 }: {
   open: boolean;
   guest: GuestStore;
   prefill?: Partial<QuickSessionRequest> | null;
   onClose: () => void;
   onReady: (plan: QuickSessionPlan) => void | Promise<void>;
+  onPlacesChanged?: () => Promise<void>;
 }) {
   const [pending, startTransition] = useTransition();
   const [req, setReq] = useState<QuickSessionRequest>(() => {
-    const base = quickDefaults(guest);
+    let base = quickDefaults(guest);
+    const place = findPlace(guest, prefill?.place_id ?? prefill?.place_name ?? null);
+    if (place) base = withPlace(base, place);
+    else if (prefill?.equipment_access) base = withPreset(base, prefill.equipment_access);
     const minutes = prefill?.minutes ?? base.minutes;
     return {
       ...base,
-      ...prefill,
+      partner: prefill?.partner ?? base.partner,
       focus: prefill?.focus ?? [],
       minutes: MINUTES.reduce((a, b) => (Math.abs(b - minutes) < Math.abs(a - minutes) ? b : a)),
     };
   });
   const [error, setError] = useState<string | null>(null);
+  const [elsewhere, setElsewhere] = useState(() => !req.place_id);
+  const [newPlace, setNewPlace] = useState("");
+  const [savingPlace, setSavingPlace] = useState(false);
+
+  async function savePlace() {
+    const name = newPlace.trim();
+    if (!name) return;
+    setSavingPlace(true);
+    try {
+      const access = req.equipment_access ?? "dumbbells";
+      const store = await addGuestGym({
+        name,
+        is_home: /home|house|room|garage/i.test(name),
+        base_access: access,
+      });
+      const place = store.gyms.find((g) => g.name === name) ?? null;
+      if (place) {
+        setReq((r) => withPlace(r, place));
+        setElsewhere(false);
+        setNewPlace("");
+      }
+      await onPlacesChanged?.();
+    } finally {
+      setSavingPlace(false);
+    }
+  }
 
   const fatigue = useMemo(
     () => (req.focus.length ? fatigueCheck(toLoggedSessions(guest.workouts), req.focus) : []),
@@ -72,6 +105,10 @@ export function TrainNowSheet({
   }
 
   const note = fatigueNote(fatigue);
+  const currentPlace = req.place_id ? guest.gyms.find((g) => g.id === req.place_id) ?? null : null;
+  const placeLine = currentPlace
+    ? `Using ${placeSummary(currentPlace).toLowerCase()} — only moves you can do there.`
+    : null;
 
   return (
     <SheetFrame open={open} onClose={pending ? () => {} : onClose} zIndex={55}>
@@ -114,20 +151,78 @@ export function TrainNowSheet({
           onChange={([m]) => setReq((r) => ({ ...r, minutes: m ?? r.minutes }))}
         />
 
-        <ChipGroup<EquipmentAccess>
-          label="Where / equipment"
-          options={EQUIPMENT_ACCESS.map((e) => ({ value: e, label: EQUIPMENT_ACCESS_LABELS[e].label }))}
-          value={req.equipment_access ? [req.equipment_access] : []}
-          multiple={false}
-          columns={2}
-          onChange={([e]) =>
-            setReq((r) => ({
-              ...r,
-              equipment_access: e ?? r.equipment_access,
-              training_location: e === "full_gym" || e === "basic_gym" ? "gym" : "home",
-            }))
-          }
-        />
+        <div>
+          <p className="text-sm font-medium text-muted-foreground">Where are you training?</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {guest.gyms.map((g) => {
+              const on = req.place_id === g.id;
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => {
+                    setElsewhere(false);
+                    setReq((r) => withPlace(r, g));
+                  }}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors",
+                    on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:border-primary/40",
+                  )}
+                >
+                  {g.is_home ? <Home className="h-3.5 w-3.5" aria-hidden /> : <Building2 className="h-3.5 w-3.5" aria-hidden />}
+                  {g.name}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              aria-pressed={elsewhere}
+              onClick={() => {
+                setElsewhere(true);
+                setReq((r) => withPreset(r, r.equipment_access ?? "dumbbells"));
+              }}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors",
+                elsewhere ? "border-primary bg-primary text-primary-foreground" : "border-dashed border-border bg-background hover:border-primary/40",
+              )}
+            >
+              <MapPin className="h-3.5 w-3.5" aria-hidden />
+              Somewhere else
+            </button>
+          </div>
+          {placeLine ? <p className="mt-1.5 text-[11px] text-muted-foreground">{placeLine}</p> : null}
+        </div>
+
+        {elsewhere ? (
+          <div className="space-y-2 rounded-2xl border border-border p-3">
+            <ChipGroup<EquipmentAccess>
+              label="What's there?"
+              options={EQUIPMENT_ACCESS.map((e) => ({ value: e, label: EQUIPMENT_ACCESS_LABELS[e].label }))}
+              value={req.equipment_access ? [req.equipment_access] : []}
+              multiple={false}
+              columns={2}
+              onChange={([e]) => e && setReq((r) => withPreset(r, e))}
+            />
+            <div className="flex gap-2">
+              <input
+                value={newPlace}
+                onChange={(e) => setNewPlace(e.target.value)}
+                placeholder="Save it as… e.g. Causs's gym"
+                className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm"
+              />
+              <button
+                type="button"
+                disabled={!newPlace.trim() || savingPlace}
+                onClick={savePlace}
+                className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-primary/40 bg-primary/10 px-3 py-2 text-xs font-semibold text-primary disabled:opacity-40"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden />
+                Add this gym
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         <button
           type="button"

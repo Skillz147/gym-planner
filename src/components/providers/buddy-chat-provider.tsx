@@ -14,6 +14,7 @@ import {
 } from "react";
 import { stripBuddyActions } from "@/lib/buddy-actions";
 import { parseQuickIntent } from "@/lib/training/quick-session";
+import { accessFromText, placeInText } from "@/lib/training/places";
 import { announceQuickSession } from "@/lib/training/client";
 import {
   applyBuddyActions,
@@ -300,14 +301,23 @@ export function BuddyChatProvider({ children }: { children: React.ReactNode }) {
         const { message, actions } = stripBuddyActions(acc);
         // "Plan me a chest & shoulders session now, 45 min" — make sure it happens
         // even when the reply forgot the action.
+        for (const a of actions) {
+          if (a.type !== "quick_session" || a.place || a.equipment_access || a.equipment_tags?.length) continue;
+          const place = placeInText(guest, content);
+          if (place) a.place = place.name;
+          else a.equipment_access = accessFromText(content) ?? undefined;
+        }
         if (!actions.some((a) => a.type === "quick_session")) {
           const intent = parseQuickIntent(content);
           if (intent) {
+            const place = placeInText(guest, content);
             actions.push({
               type: "quick_session",
               focus: intent.focus,
               minutes: intent.minutes ?? undefined,
               partner: intent.partner,
+              place: place?.name,
+              equipment_access: place ? undefined : accessFromText(content) ?? undefined,
             });
           }
         }

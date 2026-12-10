@@ -5,6 +5,7 @@ import { EXERCISE_BY_ID } from "./library";
 import { formatReps } from "./progression";
 import { currentDeload, extraSessionAdjustment, formatLoad, targetsForDay } from "./store";
 import { normalizeReminderPrefs } from "@/lib/coach-notifications";
+import { placeTags } from "./places";
 
 const DAY = 86_400_000;
 
@@ -117,6 +118,14 @@ export function trainingContextForBuddy(store: GuestStore, now = new Date()) {
         : null,
     },
     deload: deload.active ? deload.reason : null,
+    places: (store.gyms ?? []).map((g) => ({
+      name: g.name,
+      default: Boolean(g.is_default),
+      home: g.is_home,
+      setup: g.base_access ?? null,
+      gear: g.equipment.slice(0, 12).map((e) => e.name),
+      tags: (placeTags(g) ?? []).filter((t) => t !== "bodyweight"),
+    })),
     prefs: {
       goal: store.profile.goal,
       level: store.profile.experience_level,

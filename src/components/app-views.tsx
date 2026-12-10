@@ -370,6 +370,7 @@ export function AppViews() {
             guest={guest}
             prefill={trainNowPrefill}
             onClose={() => setTrainNowOpen(false)}
+            onPlacesChanged={refreshGuest}
             onReady={async (plan) => {
               await refreshGuest();
               setTrainNowOpen(false);

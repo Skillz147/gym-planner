@@ -35,6 +35,7 @@ import {
 import type { QuickSessionPlan, ResolvedProgram, SessionFeedback } from "@/lib/training/types";
 import { normalizeReminderPrefs, prefsToColumns, type ReminderPrefs } from "@/lib/coach-notifications";
 import { DEFAULT_TIMEZONE, formatInTimezone } from "@/lib/timezone";
+import { ensureDefaultPlace } from "@/lib/training/places";
 import { GUEST_STORE_KEY, idbGet, idbSet } from "./idb";
 import {
   normalizeEquipmentCategory,
@@ -241,6 +242,9 @@ function migrateStore(
     bumped = true;
   }
 
+  // v8: saved training places — one default, existing gear migrates into it.
+  if (ensureDefaultPlace(store as GuestStore, uuid)) bumped = true;
+
   if (bumped) store.version = Math.max(store.version ?? 1, 7);
   return store as GuestStore;
 }
@@ -261,6 +265,8 @@ export async function loadGuestStore(): Promise<GuestStore> {
     !(existing.checkIn as GuestCheckInState).trophies ||
     (existing.version ?? 1) < 7 ||
     !Array.isArray((existing as GuestStore).gyms) ||
+    (Boolean(existing.profile?.onboarding_completed_at) &&
+      !((existing as GuestStore).gyms ?? []).some((g) => g.is_default)) ||
     migrated.checkIn.points !== (existing.checkIn?.points ?? 0) ||
     (migrated.checkIn.trophies?.length ?? 0) !==
       ((existing.checkIn as GuestCheckInState | undefined)?.trophies?.length ?? 0);
@@ -329,6 +335,7 @@ export async function completeGuestOnboarding(
     onboarding_completed_at: new Date().toISOString(),
   };
   store.profile = normalizeProfile(store.profile);
+  ensureDefaultPlace(store, uuid);
   store.plan = buildPlanForStore(store);
   store.journeySync = undefined;
   if (typeof profile.days_per_week === "number") {
@@ -397,6 +404,7 @@ function applyBuddyAutoSchedule(store: GuestStore, force = false): boolean {
  */
 function syncTrainingSystem(store: GuestStore): boolean {
   if (!store.profile.onboarding_completed_at) return false;
+  if (ensureDefaultPlace(store, uuid)) void syncGymsRemote(store);
 
   // Journey snapshot (phase / level-up readiness). Load + volume progression
   // now come from the progression engine, not blanket set/rep bonuses.
@@ -897,28 +905,46 @@ export async function saveQuickSession(plan: QuickSessionPlan | null): Promise<G
   return store;
 }
 
+/** Gear or places changed: keep one default, re-plan if the default's gear moved, sync. */
+async function afterGymChange(store: GuestStore): Promise<GuestStore> {
+  ensureDefaultPlace(store, uuid);
+  const changed = syncTrainingSystem(store);
+  await saveGuestStore(store);
+  void syncGymsRemote(store);
+  if (changed) {
+    void syncSessionsRemote(store);
+    void syncProfileRemote(store);
+  }
+  return store;
+}
+
 export async function addGuestGym(input: {
   name: string;
   is_home?: boolean;
   notes?: string;
+  base_access?: GuestGym["base_access"];
+  make_default?: boolean;
 }): Promise<GuestStore> {
   const store = await loadGuestStore();
   const name = input.name.trim();
   if (!name) return store;
+  const id = uuid();
+  if (input.make_default) store.gyms.forEach((g) => (g.is_default = false));
   store.gyms.push({
-    id: uuid(),
+    id,
     name,
     is_home: Boolean(input.is_home),
     notes: input.notes?.trim() || undefined,
     equipment: [],
+    base_access: input.base_access ?? null,
+    is_default: Boolean(input.make_default) || store.gyms.length === 0,
   });
-  await saveGuestStore(store);
-  return store;
+  return afterGymChange(store);
 }
 
 export async function updateGuestGym(
   gymId: string,
-  patch: Partial<Pick<GuestGym, "name" | "is_home" | "notes">>,
+  patch: Partial<Pick<GuestGym, "name" | "is_home" | "notes" | "base_access">>,
 ): Promise<GuestStore> {
   const store = await loadGuestStore();
   const gym = store.gyms.find((g) => g.id === gymId);
@@ -930,8 +956,25 @@ export async function updateGuestGym(
   if (patch.notes !== undefined) {
     gym.notes = patch.notes?.trim() || undefined;
   }
-  await saveGuestStore(store);
-  return store;
+  if (patch.base_access !== undefined) gym.base_access = patch.base_access;
+  if (gym.is_default) mirrorDefaultPlaceToProfile(store);
+  return afterGymChange(store);
+}
+
+/** The weekly program follows the default place. */
+export async function setDefaultGym(gymId: string): Promise<GuestStore> {
+  const store = await loadGuestStore();
+  if (!store.gyms.some((g) => g.id === gymId)) return store;
+  store.gyms.forEach((g) => (g.is_default = g.id === gymId));
+  mirrorDefaultPlaceToProfile(store);
+  return afterGymChange(store);
+}
+
+function mirrorDefaultPlaceToProfile(store: GuestStore) {
+  const place = store.gyms.find((g) => g.is_default);
+  if (!place) return;
+  store.profile.training_location = place.is_home ? "home" : "gym";
+  if (place.base_access) store.profile.equipment_access = place.base_access;
 }
 
 export async function deleteGuestGym(gymId: string): Promise<GuestStore> {
@@ -942,8 +985,11 @@ export async function deleteGuestGym(gymId: string): Promise<GuestStore> {
     if (eq.photo_blob_id) delete store.photoBlobs[eq.photo_blob_id];
   }
   store.gyms = store.gyms.filter((g) => g.id !== gymId);
-  await saveGuestStore(store);
-  return store;
+  if (gym.is_default && store.gyms[0]) {
+    store.gyms[0].is_default = true;
+    mirrorDefaultPlaceToProfile(store);
+  }
+  return afterGymChange(store);
 }
 
 export async function addGymEquipment(
@@ -978,8 +1024,7 @@ export async function addGymEquipment(
     identified_by_ai: Boolean(item.identified_by_ai),
     confirmed: item.confirmed ?? true,
   });
-  await saveGuestStore(store);
-  return store;
+  return afterGymChange(store);
 }
 
 export async function updateGymEquipment(
@@ -1009,8 +1054,7 @@ export async function updateGymEquipment(
   if (typeof patch.identified_by_ai === "boolean") {
     eq.identified_by_ai = patch.identified_by_ai;
   }
-  await saveGuestStore(store);
-  return store;
+  return afterGymChange(store);
 }
 
 export async function deleteGymEquipment(
@@ -1023,8 +1067,97 @@ export async function deleteGymEquipment(
   const eq = gym.equipment.find((e) => e.id === equipmentId);
   if (eq?.photo_blob_id) delete store.photoBlobs[eq.photo_blob_id];
   gym.equipment = gym.equipment.filter((e) => e.id !== equipmentId);
-  await saveGuestStore(store);
-  return store;
+  return afterGymChange(store);
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Mirror places + gear to the account (same ids as on the device). */
+async function syncGymsRemote(store: GuestStore): Promise<void> {
+  try {
+    const { createClient } = await import("@/lib/supabase/client");
+    const supabase = createClient();
+    if (!supabase) return;
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return;
+    const gyms = store.gyms.filter((g) => UUID_RE.test(g.id));
+    const ids = gyms.map((g) => g.id);
+    const { data: remote } = await supabase.from("gyms").select("id").eq("user_id", user.id);
+    const stale = (remote ?? []).map((r) => r.id as string).filter((id) => !ids.includes(id));
+    if (stale.length) await supabase.from("gyms").delete().in("id", stale);
+    if (!gyms.length) return;
+    const { error } = await supabase.from("gyms").upsert(
+      gyms.map((g) => ({
+        id: g.id,
+        user_id: user.id,
+        name: g.name,
+        is_home: g.is_home,
+        notes: g.notes ?? null,
+        base_access: g.base_access ?? null,
+        is_default: Boolean(g.is_default),
+      })),
+    );
+    if (error) {
+      console.error("[gyms] remote sync failed", error.message);
+      return;
+    }
+    const eqs = gyms.flatMap((g) =>
+      g.equipment
+        .filter((e) => UUID_RE.test(e.id))
+        .map((e) => ({
+          id: e.id,
+          gym_id: g.id,
+          name: e.name,
+          category: e.category,
+          equipment_tags: e.equipment_tags,
+          identified_by_ai: e.identified_by_ai,
+          confirmed: e.confirmed,
+        })),
+    );
+    const { data: remoteEq } = await supabase.from("gym_equipment").select("id").in("gym_id", ids);
+    const keep = new Set(eqs.map((e) => e.id));
+    const staleEq = (remoteEq ?? []).map((r) => r.id as string).filter((id) => !keep.has(id));
+    if (staleEq.length) await supabase.from("gym_equipment").delete().in("id", staleEq);
+    if (eqs.length) await supabase.from("gym_equipment").upsert(eqs);
+  } catch (err) {
+    console.error("[gyms] remote sync failed", err);
+  }
+}
+
+/** New device: bring saved places + gear down from the account. */
+async function pullGymsFromRemote(store: GuestStore, userId: string): Promise<void> {
+  if (store.gyms.length) return;
+  try {
+    const { createClient } = await import("@/lib/supabase/client");
+    const supabase = createClient();
+    if (!supabase) return;
+    const { data } = await supabase
+      .from("gyms")
+      .select("id, name, is_home, notes, base_access, is_default, gym_equipment(id, name, category, equipment_tags, identified_by_ai, confirmed)")
+      .eq("user_id", userId);
+    if (!data?.length) return;
+    store.gyms = data.map((g) => ({
+      id: g.id as string,
+      name: g.name as string,
+      is_home: Boolean(g.is_home),
+      notes: (g.notes as string | null) ?? undefined,
+      base_access: (g.base_access as GuestGym["base_access"]) ?? null,
+      is_default: Boolean(g.is_default),
+      equipment: ((g.gym_equipment as Record<string, unknown>[] | null) ?? []).map((e) => ({
+        id: e.id as string,
+        name: e.name as string,
+        category: (e.category as string) ?? "general",
+        equipment_tags: normalizeEquipmentTags(e.equipment_tags),
+        photo_blob_id: null,
+        identified_by_ai: Boolean(e.identified_by_ai),
+        confirmed: e.confirmed !== false,
+      })),
+    }));
+  } catch (err) {
+    console.error("[gyms] pull failed", err);
+  }
 }
 
 async function syncCheckInRemote(store: GuestStore): Promise<void> {
@@ -1138,6 +1271,15 @@ export async function updateGuestProfile(
     merged.training_days = pickTrainingWeekdays(patch.days_per_week ?? 3);
   }
   store.profile = normalizeProfile(merged);
+  // Equipment / location edited in the profile → the default place follows.
+  if (patch.equipment_access !== undefined || patch.training_location !== undefined) {
+    const place = store.gyms.find((g) => g.is_default);
+    if (place) {
+      if (patch.equipment_access !== undefined) place.base_access = store.profile.equipment_access ?? place.base_access;
+      if (patch.training_location !== undefined) place.is_home = store.profile.training_location === "home";
+      void syncGymsRemote(store);
+    }
+  }
 
   const planTouched = PLAN_AFFECTING_KEYS.some((k) => patch[k] !== undefined);
   const after = planFingerprint(store.profile);
@@ -1433,6 +1575,8 @@ export async function hydrateAccountFromRemote(
     }
 
     store.journeySync = undefined;
+    await pullGymsFromRemote(store, userId);
+    ensureDefaultPlace(store, uuid);
     syncTrainingSystem(store);
     ensureWeeklyDietOnStore(store, true);
     if (store.buddyProfile?.intro_completed_at) {

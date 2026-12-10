@@ -94,6 +94,15 @@ export function quickLabel(focus: QuickFocus[]): string {
 
 /** Profile adjusted for where they are training today. */
 export function profileForQuick(profile: TrainingProfile, req: QuickSessionRequest): TrainingProfile {
+  if (req.equipment_tags?.length) {
+    return {
+      ...profile,
+      equipment_access: req.equipment_access ?? profile.equipment_access,
+      training_location: req.training_location ?? profile.training_location,
+      equipment_tags: [...new Set([...req.equipment_tags, "bodyweight"])],
+      session_length_minutes: req.minutes,
+    };
+  }
   const changed =
     (req.equipment_access ?? null) !== (profile.equipment_access ?? null) ||
     (req.training_location ?? null) !== (profile.training_location ?? null);
@@ -445,14 +454,16 @@ export function buildQuickSessionMessages(input: {
       level,
       focus: focus.map((f) => QUICK_FOCUS_LABELS[f]),
       minutes,
-      where: profile.training_location,
-      equipment: profile.equipment_access ?? null,
+      where: input.request.place_name || profile.training_location,
+      equipment: profile.equipment_tags?.length
+        ? profile.equipment_tags.filter((t) => t !== "bodyweight")
+        : profile.equipment_access ?? null,
       injuries: injuries.map((i) => INJURY_LABELS[i]),
       partner: input.request.partner,
     })}`,
     `DOSE: main lifts ${dose.compound[0]}–${dose.compound[1]} reps, rest ~${dose.rest_compound}s; accessories ${dose.accessory[0]}–${dose.accessory[1]} reps, rest ~${dose.rest_accessory}s.`,
     input.request.note ? `REQUEST: ${input.request.note.slice(0, 200)}` : "",
-    "LIBRARY (id | name | muscles | flags):",
+    "LIBRARY (id | name | muscles | flags) — only what's possible at this place:",
     library,
   ]
     .filter(Boolean)

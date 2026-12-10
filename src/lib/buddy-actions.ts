@@ -77,7 +77,16 @@ export type BuddyAction =
       minutes?: number;
       partner?: boolean;
       equipment_access?: "full_gym" | "basic_gym" | "dumbbells" | "bodyweight";
+      /** Saved place name ("My gym", "Home"). */
+      place?: string;
+      /** Gear when somewhere unsaved, e.g. ["dumbbell","bench"]. */
+      equipment_tags?: string[];
       note?: string;
+    }
+  | {
+      /** Weekly program follows this saved place. */
+      type: "set_default_place";
+      place: string;
     };
 
 export const BUDDY_ACTIONS_START = "<<<BUDDY_ACTIONS";
@@ -157,6 +166,9 @@ function isBuddyAction(v: unknown): v is BuddyAction {
   if (o.type === "deload_week") {
     return o.days === undefined || typeof o.days === "number";
   }
+  if (o.type === "set_default_place") {
+    return typeof o.place === "string";
+  }
   if (o.type === "quick_session") {
     return Array.isArray(o.focus) && (o.minutes === undefined || typeof o.minutes === "number");
   }
@@ -203,7 +215,8 @@ ${BUDDY_ACTIONS_START}
   {"type":"regenerate_program","request":"40 min max, more glutes, no barbell squats"},
   {"type":"swap_exercise","from":"Barbell Back Squat","to":"Leg Press"},
   {"type":"deload_week","days":7},
-  {"type":"quick_session","focus":["chest","shoulders"],"minutes":45,"partner":false}
+  {"type":"quick_session","focus":["chest","shoulders"],"minutes":45,"partner":false,"place":"My gym"},
+  {"type":"set_default_place","place":"Home"}
 ]
 ${BUDDY_ACTIONS_END}
 
@@ -218,6 +231,8 @@ Rules for actions:
 - Use update_training when they change a lasting setting (goal, level, days/which weekdays, session length, equipment, injuries, focus areas, split) — the app re-plans and re-books. training_days uses 0=Sun…6=Sat. injury_areas: knee, lower_back, shoulder, hip, wrist, elbow, neck, ankle. focus_areas: glutes, legs, chest, back, shoulders, arms, core, conditioning. Confirm briefly in the human message.
 - Use regenerate_program for a fresh program or one-off wishes ("make it shorter", "I'm bored") — put their wishes in "request".
 - Use quick_session when they want a workout RIGHT NOW that isn't their scheduled one ("plan me a chest and shoulders session now, 45 min", "going to the gym with a friend"). focus: chest, shoulders, back, arms, legs, glutes, core, full_body. minutes from what they said (else omit). partner=true if they train with someone. The app plans it from their history and opens Gym Mode — do NOT write the workout out yourself; reply with one short line (e.g. "On it — opening your session."). If they also trained those muscles in the last 2 days (see CONTEXT.training.recentSessions), mention it in one line but still do it.
+- Places: CONTEXT.training.places lists where they train (default = weekly program). For quick_session set "place" to the saved place they name ("I'm at Iron Temple"); if they're somewhere unsaved, set equipment_access (e.g. "friend's gym, only dumbbells" → "dumbbells") or equipment_tags. Never program moves that need gear the place lacks.
+- Use set_default_place when they say they now train somewhere else regularly ("I moved to Home for my program") — the program re-plans for that place's gear.
 - Use swap_exercise to replace one exercise in their program (equipment busy, pain, dislike). Use deload_week for a lighter week (beaten up, sick, stalling).
 - When CONTEXT.checkIn shows checked_today=false, prefer schedule_nudge / set_motivation that mention check-in or streak risk (respect accountability)
 - Prefer 0–2 actions; skip the block if none are needed

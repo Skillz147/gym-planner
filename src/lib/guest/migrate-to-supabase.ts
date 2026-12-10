@@ -3,6 +3,8 @@ import { instantiatePlanFromTemplate } from "@/lib/plan-actions";
 import type { GuestStore } from "./types";
 
 /** Copy guest IndexedDB state into the signed-in Supabase user. */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function migrateGuestToSupabase(
   supabase: SupabaseClient,
   userId: string,
@@ -68,7 +70,8 @@ export async function migrateGuestToSupabase(
   for (const gym of gyms) {
     const { data: remoteGym } = await supabase
       .from("gyms")
-      .insert({
+      .upsert({
+        ...(UUID_RE.test(gym.id) ? { id: gym.id } : {}),
         user_id: userId,
         name: gym.name,
         is_home: gym.is_home,
@@ -90,7 +93,8 @@ export async function migrateGuestToSupabase(
         });
         photo_path = path;
       }
-      await supabase.from("gym_equipment").insert({
+      await supabase.from("gym_equipment").upsert({
+        ...(UUID_RE.test(eq.id) ? { id: eq.id } : {}),
         gym_id: remoteGym.id,
         name: eq.name,
         category: eq.category,

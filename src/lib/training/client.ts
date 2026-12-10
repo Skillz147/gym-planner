@@ -1,8 +1,9 @@
 "use client";
 
-import type { GuestPlan, GuestStore, GuestWorkoutSession } from "@/lib/guest/types";
+import type { GuestGym, GuestPlan, GuestStore, GuestWorkoutSession } from "@/lib/guest/types";
+import { defaultPlace, placeTags } from "./places";
 import { EXERCISE_BY_ID } from "./library";
-import type { QuickSessionPlan, QuickSessionRequest, ResolvedProgram, SessionFeedback } from "./types";
+import type { EquipmentAccess, QuickSessionPlan, QuickSessionRequest, ResolvedProgram, SessionFeedback } from "./types";
 import type { QuickSessionResult } from "./quick-session";
 
 const ATTEMPT_KEY = "gp-training-ai-attempt";
@@ -146,13 +147,40 @@ export function announceQuickSession(detail: { open: "picker" | "gym"; prefill?:
 
 /** Defaults for the Train-now picker from the profile. */
 export function quickDefaults(store: GuestStore): QuickSessionRequest {
-  return {
+  const base: QuickSessionRequest = {
     focus: [],
     minutes: Math.max(20, Math.min(90, store.profile.session_length_minutes ?? 45)),
     equipment_access:
       store.profile.equipment_access ?? (store.profile.training_location === "home" ? "dumbbells" : "full_gym"),
     training_location: store.profile.training_location ?? "gym",
     partner: false,
+  };
+  const place = defaultPlace(store);
+  return place ? withPlace(base, place) : base;
+}
+
+/** Point a Train-now request at a saved place (its gear + preset). */
+export function withPlace(req: QuickSessionRequest, place: GuestGym): QuickSessionRequest {
+  const tags = placeTags(place);
+  return {
+    ...req,
+    place_id: place.id,
+    place_name: place.name,
+    training_location: place.is_home ? "home" : "gym",
+    equipment_access: place.base_access ?? (tags ? null : req.equipment_access),
+    equipment_tags: tags ?? undefined,
+  };
+}
+
+/** Somewhere not saved — just a preset ("only dumbbells"). */
+export function withPreset(req: QuickSessionRequest, access: EquipmentAccess): QuickSessionRequest {
+  return {
+    ...req,
+    place_id: null,
+    place_name: null,
+    equipment_tags: undefined,
+    equipment_access: access,
+    training_location: access === "full_gym" || access === "basic_gym" ? "gym" : "home",
   };
 }
 
@@ -208,6 +236,7 @@ export async function requestQuickSession(input: QuickSessionRequest): Promise<{
     partner: request.partner,
     equipment_access: request.equipment_access,
     training_location: request.training_location,
+    place_name: request.place_name ?? null,
     warmup: result.warmup,
     exercises: result.exercises,
     est_minutes: result.est_minutes,

@@ -11,34 +11,27 @@ import type {
   GuestWorkoutSession,
 } from "@/lib/guest/types";
 import { EXERCISE_BY_ID } from "./library";
+import { defaultPlace, placeTags } from "./places";
 import { injuriesFor } from "./generator";
 import { deloadStatus, formatReps, nextTargetFor } from "./progression";
 import type { LoggedSession, Muscle, NextTarget, ResolvedProgram, TrainingProfile } from "./types";
 
-/** Equipment tags from the gym the athlete trains at (when they've saved gear). */
+/** Equipment tags at the athlete's default training place (empty = use the preset). */
 export function gymEquipmentTags(store: Pick<GuestStore, "gyms" | "profile">): string[] {
-  const gyms = store.gyms ?? [];
-  if (!gyms.length) return [];
-  const home = store.profile.training_location === "home";
-  const gym = gyms.find((g) => g.is_home === home) ?? gyms[0]!;
-  const tags = new Set<string>();
-  for (const eq of gym.equipment ?? []) {
-    if (eq.confirmed === false) continue;
-    for (const t of eq.equipment_tags ?? []) if (t && t !== "other") tags.add(t);
-  }
-  tags.delete("bodyweight");
-  return tags.size >= 2 ? [...tags].sort() : [];
+  const place = defaultPlace(store);
+  return place ? placeTags(place) ?? [] : [];
 }
 
 export function trainingProfileFromStore(store: GuestStore): TrainingProfile {
   const p = store.profile;
+  const place = defaultPlace(store);
   return {
     goal: p.goal,
     experience_level: p.experience_level,
     days_per_week: p.training_days?.length ? p.training_days.length : p.days_per_week,
     session_length_minutes: p.session_length_minutes,
-    training_location: p.training_location,
-    equipment_access: p.equipment_access ?? null,
+    training_location: place ? (place.is_home ? "home" : "gym") : p.training_location,
+    equipment_access: place?.base_access ?? p.equipment_access ?? null,
     equipment_tags: gymEquipmentTags(store),
     injury_areas: p.injury_areas ?? [],
     injuries_text: p.injuries_limitations,

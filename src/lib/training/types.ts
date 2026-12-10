@@ -252,6 +252,10 @@ export type QuickSessionRequest = {
   partner: boolean;
   /** Free-text wish, e.g. "heavy bench today". */
   note?: string;
+  /** Gear at the chosen place (overrides the preset when present). */
+  equipment_tags?: string[];
+  place_id?: string | null;
+  place_name?: string | null;
 };
 
 export type MuscleFatigue = { muscle: Muscle; sets: number; hours_ago: number };
@@ -267,6 +271,7 @@ export type QuickSessionPlan = {
   partner: boolean;
   equipment_access: EquipmentAccess | null;
   training_location: TrainingLocation | null;
+  place_name?: string | null;
   warmup: string;
   exercises: ProgramExercise[];
   est_minutes: number;

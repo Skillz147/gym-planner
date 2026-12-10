@@ -240,6 +240,9 @@ export function buildTrainingMessages(input: {
       session_minutes: budget,
       training_location: profile.training_location,
       equipment_access: profile.equipment_access ?? null,
+      equipment_available: profile.equipment_tags?.length
+        ? profile.equipment_tags.filter((t) => t !== "bodyweight")
+        : undefined,
       injuries: injuries.map((i) => INJURY_LABELS[i]),
       injury_notes: profile.injuries_text || null,
       focus_areas: (profile.focus_areas ?? []).map((f) => FOCUS_LABELS[f]),
@@ -255,7 +258,7 @@ export function buildTrainingMessages(input: {
     `- Weekly hard sets per major muscle (quads, glutes, hamstrings, chest, back, shoulders): ${lo}–${hi}.`,
     input.request ? `\nATHLETE REQUEST: ${input.request}` : "",
     "",
-    "LIBRARY (id | name | muscles | flags), already filtered for their equipment, level and injuries:",
+    "LIBRARY (id | name | muscles | flags), already filtered for the equipment at their training place, level and injuries — use what's there:",
     librarySlice(profile),
   ]
     .filter((l) => l !== "")
