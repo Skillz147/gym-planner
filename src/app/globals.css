@@ -83,19 +83,21 @@ select {
   animation: step-in 0.35s ease-out;
 }
 /*
- * Safe areas (iPhone notch / Dynamic Island / home indicator).
- * App shell is position:fixed; inset:0 so viewport-fit=cover fills the real screen.
- * Tab bar is in normal flex flow (not position:fixed) so iOS cannot float it up.
- * Only env(safe-area-inset-bottom) pads under the labels for the home indicator.
+ * App chrome — rewritten clean.
+ *
+ * Layout:
+ *   body.app-shell  → fixed full screen flex column
+ *   .app-header     → top safe-area + 48px row
+ *   scroll content  → flex-1
+ *   .app-tabbar     → 48px row + bottom safe-area
+ *
+ * Safe-area is applied ONLY on header/tabbar. No floors, no double padding.
  */
 :root {
   --sat: env(safe-area-inset-top, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
   --sal: env(safe-area-inset-left, 0px);
   --sar: env(safe-area-inset-right, 0px);
-  --tabbar-content-h: 3rem;
-  --tabbar-h: calc(var(--tabbar-content-h) + var(--sab));
-  --header-h: 3rem;
 }
 
 html {
@@ -105,26 +107,37 @@ html {
 @utility app-shell {
   position: fixed;
   inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.app-header {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.app-tabbar {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 @utility pt-safe {
-  padding-top: var(--sat);
+  padding-top: env(safe-area-inset-top, 0px);
 }
+
 @utility top-safe {
-  top: var(--sat);
+  top: env(safe-area-inset-top, 0px);
 }
 
 @utility pb-safe {
-  padding-bottom: var(--sab);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Floating controls (buddy button, prompts) above the in-flow tab bar. */
+/* Buddy FAB + bottom prompts sit above the 48px tab row + home indicator. */
 @utility bottom-above-tabbar {
-  bottom: calc(var(--tabbar-h) + 0.75rem);
+  bottom: calc(3rem + env(safe-area-inset-bottom, 0px) + 0.75rem);
 }
 
-/* Full-screen pages (about, legal, earn) that scroll on their own. */
 @utility page-safe {
-  padding-top: calc(var(--sat) + 2rem);
-  padding-bottom: calc(var(--sab) + 2rem);
+  padding-top: calc(env(safe-area-inset-top, 0px) + 2rem);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 2rem);
 }

@@ -1,14 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import {
-  Calendar,
-  Check,
-  ChevronRight,
-  ClipboardList,
-  Home,
-  Wrench,
-} from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import {
   enableOnDeviceReminders,
 } from "@/lib/buddy-client";
@@ -21,12 +14,12 @@ import { GoogleButton } from "./ui/google-button";
 import { SiteFooterLinks } from "./legal/site-footer-links";
 import { AppLoading } from "./brand/app-loading";
 import { AppHeader } from "./app-header";
+import { AppTabBar } from "./app-tab-bar";
 import { GymPlannerLogo } from "./brand/gym-planner-logo";
 import { useApp } from "./providers/app-provider";
 import { BuddyChatProvider } from "./providers/buddy-chat-provider";
 import { BuddyWidget } from "./buddy-chat";
 import { NotConfigured } from "./ui/not-configured";
-import { cn } from "@/lib/utils";
 import { formatInTimezone } from "@/lib/timezone";
 import { resolveActiveLogTarget } from "@/lib/session-workout";
 import {
@@ -180,154 +173,119 @@ export function AppViews() {
   const hideChrome = gymModeOpen;
 
   return (
-  <BuddyChatProvider>
-  <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-    {!hideChrome && (
-      <AppHeader
-        onSignIn={() => setTab("settings")}
-        onOpenSettings={() => setTab("settings")}
-        onOpenRewards={() => setRewardsOpen(true)}
-        onOpenDiet={() => setDietOpen(true)}
-        prestige={rewardSnap.points}
-        trophyCount={rewardSnap.trophyCount}
-        hasDietPlan={Boolean(guest.dietPlan)}
-      />
-    )}
-  <div className="flex min-h-0 flex-1 flex-col">
-    <div className={cn("min-h-0 flex-1 overflow-y-auto", !hideChrome && "pb-4")}>
-      {tab === "home" && (
-        <HomeView
-          guest={guest}
-          onRefresh={refreshGuest}
-          onTrophiesEarned={queueTrophyCelebration}
-          onOpenWeekReview={() => setWeekReviewOpen(true)}
-          onStartGymMode={() => {
-            setTab("log");
-            setGymModeOpen(true);
-          }}
-        />
-      )}
-      {tab === "schedule" && (
-        <ScheduleView
-          guest={guest}
-          onStartGymMode={() => {
-            setTab("log");
-            setGymModeOpen(true);
-          }}
-        />
-      )}
-      {tab === "log" && (
-        <LogView
-          guest={guest}
-          onRefresh={refreshGuest}
-          onTrophiesEarned={queueTrophyCelebration}
-          onStartGymMode={() => setGymModeOpen(true)}
-          onSessionShared={setSessionShare}
-        />
-      )}
-      {tab === "equipment" && (
-        <GearsView
-          guest={guest}
-          ollamaEnabled={flags.ollama}
-          onRefresh={refreshGuest}
-        />
-      )}
-      {tab === "settings" && <SettingsView flags={flags} guest={guest} setGuest={setGuest} />}
-    </div>
-    <NotificationPrompt />
-    <AuthNotice />
-    <SyncAccountPrompt onOpenSettings={() => setTab("settings")} />
-    <RewardsSheet
-      open={rewardsOpen}
-      onClose={() => setRewardsOpen(false)}
-      checkIn={guest.checkIn}
-      timezone={guest.profile.timezone}
-      onRefresh={refreshGuest}
-      onOpenTrophy={(id) => {
-        setRewardsOpen(false);
-        setCelebrateId(id);
-      }}
-    />
-    <DietSheet
-      open={dietOpen}
-      onClose={() => setDietOpen(false)}
-      profile={guest.profile}
-      dietPlan={guest.dietPlan}
-      onRefresh={refreshGuest}
-    />
-    <WeekReviewSheet
-      open={weekReviewOpen}
-      onClose={() => setWeekReviewOpen(false)}
-      guest={guest}
-    />
-    <SessionShareSheet
-      open={Boolean(sessionShare)}
-      summary={sessionShare}
-      onClose={() => setSessionShare(null)}
-    />
-    {celebrateId && (
-      <TrophyEarnSheet
-        trophyId={celebrateId}
-        athleteName={
-          guest.buddyProfile?.preferred_name || guest.profile.display_name
-        }
-        onClose={() => setCelebrateId(null)}
-      />
-    )}
-    {gymModeOpen && logTarget && (
-      <GymMode
-        open={gymModeOpen}
-        guest={guest}
-        target={logTarget}
-        onClose={() => setGymModeOpen(false)}
-        onRefresh={refreshGuest}
-        onTrophiesEarned={queueTrophyCelebration}
-        onSessionShared={setSessionShare}
-      />
-    )}
-    {!hideChrome && <BuddyWidget />}
-    {!hideChrome && (
-      <nav
-        className="z-30 shrink-0 border-t border-border/80 bg-background/95 backdrop-blur-md pb-safe"
-        aria-label="Main"
-      >
-        <div className="mx-auto flex h-[var(--tabbar-content-h)] w-full max-w-lg items-stretch px-1">
-          {(
-            [
-              ["home", "Home", Home],
-              ["schedule", "Schedule", Calendar],
-              ["log", "Log", ClipboardList],
-              ["equipment", "Gears", Wrench],
-            ] as const
-          ).map(([id, label, Icon]) => {
-            const active = tab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setTab(id)}
-                className={cn(
-                  "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-medium leading-none",
-                  active
-                    ? "bg-primary/15 text-primary"
-                    : "text-muted-foreground",
-                )}
-              >
-                <Icon
-                  className="h-[22px] w-[22px] shrink-0"
-                  strokeWidth={active ? 2.25 : 1.75}
-                  aria-hidden
-                />
-                <span className="truncate">{label}</span>
-              </button>
-            );
-          })}
+    <BuddyChatProvider>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        {!hideChrome && (
+          <AppHeader
+            onSignIn={() => setTab("settings")}
+            onOpenSettings={() => setTab("settings")}
+            onOpenRewards={() => setRewardsOpen(true)}
+            onOpenDiet={() => setDietOpen(true)}
+            prestige={rewardSnap.points}
+            trophyCount={rewardSnap.trophyCount}
+            hasDietPlan={Boolean(guest.dietPlan)}
+          />
+        )}
+
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {tab === "home" && (
+            <HomeView
+              guest={guest}
+              onRefresh={refreshGuest}
+              onTrophiesEarned={queueTrophyCelebration}
+              onOpenWeekReview={() => setWeekReviewOpen(true)}
+              onStartGymMode={() => {
+                setTab("log");
+                setGymModeOpen(true);
+              }}
+            />
+          )}
+          {tab === "schedule" && (
+            <ScheduleView
+              guest={guest}
+              onStartGymMode={() => {
+                setTab("log");
+                setGymModeOpen(true);
+              }}
+            />
+          )}
+          {tab === "log" && (
+            <LogView
+              guest={guest}
+              onRefresh={refreshGuest}
+              onTrophiesEarned={queueTrophyCelebration}
+              onStartGymMode={() => setGymModeOpen(true)}
+              onSessionShared={setSessionShare}
+            />
+          )}
+          {tab === "equipment" && (
+            <GearsView
+              guest={guest}
+              ollamaEnabled={flags.ollama}
+              onRefresh={refreshGuest}
+            />
+          )}
+          {tab === "settings" && (
+            <SettingsView flags={flags} guest={guest} setGuest={setGuest} />
+          )}
         </div>
-      </nav>
-    )}
-  </div>
-  </div>
-  </BuddyChatProvider>
+
+        <NotificationPrompt />
+        <AuthNotice />
+        <SyncAccountPrompt onOpenSettings={() => setTab("settings")} />
+        <RewardsSheet
+          open={rewardsOpen}
+          onClose={() => setRewardsOpen(false)}
+          checkIn={guest.checkIn}
+          timezone={guest.profile.timezone}
+          onRefresh={refreshGuest}
+          onOpenTrophy={(id) => {
+            setRewardsOpen(false);
+            setCelebrateId(id);
+          }}
+        />
+        <DietSheet
+          open={dietOpen}
+          onClose={() => setDietOpen(false)}
+          profile={guest.profile}
+          dietPlan={guest.dietPlan}
+          onRefresh={refreshGuest}
+        />
+        <WeekReviewSheet
+          open={weekReviewOpen}
+          onClose={() => setWeekReviewOpen(false)}
+          guest={guest}
+        />
+        <SessionShareSheet
+          open={Boolean(sessionShare)}
+          summary={sessionShare}
+          onClose={() => setSessionShare(null)}
+        />
+        {celebrateId && (
+          <TrophyEarnSheet
+            trophyId={celebrateId}
+            athleteName={
+              guest.buddyProfile?.preferred_name || guest.profile.display_name
+            }
+            onClose={() => setCelebrateId(null)}
+          />
+        )}
+        {gymModeOpen && logTarget && (
+          <GymMode
+            open={gymModeOpen}
+            guest={guest}
+            target={logTarget}
+            onClose={() => setGymModeOpen(false)}
+            onRefresh={refreshGuest}
+            onTrophiesEarned={queueTrophyCelebration}
+            onSessionShared={setSessionShare}
+          />
+        )}
+
+        {!hideChrome && <BuddyWidget />}
+        {!hideChrome && <AppTabBar tab={tab} onChange={setTab} />}
+      </div>
+    </BuddyChatProvider>
   );
 }
 
