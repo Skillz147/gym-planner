@@ -119,17 +119,33 @@ export async function ollamaChatJson(
   if (!isOllamaConfigured()) throw new Error("ai-unavailable");
   const env = getServerEnv();
   const model = options?.model ?? env.OLLAMA_MODEL ?? "gpt-oss:20b";
-  const res = await fetchOllama("/api/chat", {
-    model,
-    messages,
-    stream: false,
-    format: "json",
-    think: /gpt-oss/i.test(model) ? "low" : undefined,
-    options: { temperature: options?.temperature ?? 0.6 },
-  });
-  if (!res.ok) throw new Error(`ai-status-${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const json = (await res.json()) as { message?: { content?: string } };
-  const content = json.message?.content ?? "";
-  if (!content.trim()) throw new Error("ai-empty");
-  return content;
+  const attempts: Record<string, unknown>[] = [
+    { format: "json", ...(/gpt-oss/i.test(model) ? { think: "low" } : {}) },
+    {},
+  ];
+  let lastError = "ai-empty";
+  for (const extra of attempts) {
+    const res = await fetchOllama("/api/chat", {
+      model,
+      messages,
+      stream: false,
+      options: { temperature: options?.temperature ?? 0.6 },
+      ...extra,
+    });
+    if (!res.ok) {
+      lastError = `ai-status-${res.status}: ${(await res.text()).slice(0, 200)}`;
+      continue;
+    }
+    const json = (await res.json()) as {
+      message?: { content?: string; thinking?: string };
+      done_reason?: string;
+    };
+    const content = json.message?.content ?? "";
+    if (content.includes("{")) return content;
+    const thinking = json.message?.thinking ?? "";
+    if (thinking.includes('"days"')) return thinking;
+    lastError = `ai-no-json (${json.done_reason ?? "?"}): ${content.slice(0, 160)} | thinking: ${thinking.slice(0, 120)}`;
+    console.warn("[ollama]", lastError);
+  }
+  throw new Error(lastError);
 }

@@ -69,13 +69,15 @@ function foodGuideSlice(country: string | null, prefs: readonly DietPreference[]
   const pool = foodsFor(region, prefs);
   const regional = pool.filter((f) => f.regions.includes(region));
   const global = pool.filter((f) => !f.regions.includes(region));
-  return [...regional, ...global]
-    .slice(0, 80)
-    .map(
-      (f) =>
-        `${f.id} | ${f.name} | 1 = ${f.portion.amount} ${f.portion.unit} (~${f.portion.grams} g) | ${f.kcal} kcal P${f.p} C${f.c} F${f.f} | ${f.slots.join("/")}${f.budget ? " | budget" : ""}`,
-    )
-    .join("\n");
+  const line = (f: (typeof pool)[number]) =>
+    `${f.id} | ${f.name} | 1 = ${f.portion.amount} ${f.portion.unit} (~${f.portion.grams} g) | ${f.kcal} kcal P${f.p} C${f.c} F${f.f} | ${f.slots.join("/")}${f.budget ? " | budget" : ""}`;
+  if (region === "global") return pool.slice(0, 80).map(line).join("\n");
+  return [
+    "LOCAL FOODS (build most meals from these):",
+    ...regional.map(line),
+    "STAPLES (eggs, rice, fruit, etc. — fine anywhere; use imported items like quinoa, pasta, almonds or salmon rarely):",
+    ...global.slice(0, Math.max(0, 80 - regional.length)).map(line),
+  ].join("\n");
 }
 
 export function buildDietMessages(input: {
@@ -99,7 +101,7 @@ export function buildDietMessages(input: {
     "- Use ONLY food ids from the FOOD GUIDE. qty is a multiple of that food's portion (0.5 steps; whole numbers for eggs, wraps, balls, tins, chapati).",
     "- Every day needs breakfast, lunch, dinner and snack. Each meal: one protein source, a sensible carb, and vegetables/fruit where it fits.",
     "- Hit each day's calories within ±7% and protein at or above target. Vary meals across the week (no identical lunch two days in a row).",
-    "- Keep it to realistic local meals people actually eat together. Short friendly meal names (no brand names).",
+    "- Keep it to realistic local meals people actually eat together — at least 3 of the 4 meals each day should be familiar local dishes. Short friendly meal names (no brand names, no supplements).",
     "- Respond with JSON only, matching this shape exactly:",
     '{"title":"string","days":[{"day":"Monday","meals":[{"slot":"breakfast|lunch|dinner|snack","name":"string","note":"optional short tip","items":[{"id":"food_id","qty":1}]}]}],"tips":["3-5 short practical tips"]}',
   ].join("\n");
@@ -245,10 +247,17 @@ export function validateAiPlan(input: {
 
   if (replaced > 2) return null;
 
-  const tips = [
-    ...(parsed.data.tips ?? []).map((t) => t.trim()).filter(Boolean).slice(0, 3),
-    ...nutritionTips({ targets: input.targets, profile: input.profile, region }),
-  ].slice(0, 8);
+  const aiTips = (parsed.data.tips ?? []).map((t) => t.trim()).filter(Boolean).slice(0, 3);
+  const aiText = aiTips.join(" ").toLowerCase();
+  const topics: [RegExp, RegExp][] = [
+    [/water/i, /water|hydrat/],
+    [/before, and protein within/i, /before training|pre-?workout|1–3\s*h/],
+    [/spread protein/i, /every 3–4|spread|per meal/],
+  ];
+  const curatedTips = nutritionTips({ targets: input.targets, profile: input.profile, region }).filter(
+    (tip) => !topics.some(([mine, theirs]) => mine.test(tip) && theirs.test(aiText)),
+  );
+  const tips = [...aiTips, ...curatedTips].slice(0, 10);
 
   return {
     source: "ai",

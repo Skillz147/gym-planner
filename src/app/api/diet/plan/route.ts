@@ -88,8 +88,15 @@ export async function POST(request: Request) {
       request: body.request?.trim() || undefined,
     });
     const raw = await ollamaChatJson(messages);
+    let json: unknown;
+    try {
+      json = extractJson(raw);
+    } catch {
+      console.warn("[diet] AI reply had no JSON:", raw.slice(0, 300));
+      return Response.json({ plan: curated() });
+    }
     const validated = validateAiPlan({
-      json: extractJson(raw),
+      json,
       profile,
       targets,
       preferences,
@@ -97,7 +104,7 @@ export async function POST(request: Request) {
       seed,
     });
     if (!validated) {
-      console.warn("[diet] AI plan failed validation — using curated plan");
+      console.warn("[diet] AI plan failed validation — using curated plan:", raw.slice(0, 300));
       return Response.json({ plan: curated() });
     }
     const { replacedDays, ...plan } = validated;
