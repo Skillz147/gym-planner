@@ -46,11 +46,11 @@
 .gp-tabbar__row {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  height: 2.55rem;
+  height: 2.9rem;
   width: 100%;
   max-width: 32rem;
   margin-inline: auto;
-  padding-top: 0;
+  padding-top: 0.15rem;
   padding-bottom: 0;
 }
 
@@ -59,10 +59,10 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.1rem;
+  gap: 0.12rem;
   margin: 0;
   border: 0;
-  padding: 0 0 0.1rem;
+  padding: 0 0 0.2rem;
   background: transparent;
   color: var(--muted-foreground);
   font-size: 10px;
@@ -77,17 +77,17 @@
 }
 
 .gp-tabbar__icon {
-  width: 1.4rem;
-  height: 1.4rem;
+  width: 1.45rem;
+  height: 1.45rem;
   flex-shrink: 0;
 }
 
 .gp-main--with-tabbar {
-  padding-bottom: 3.55rem;
+  padding-bottom: 3.9rem;
 }
 
 .gp-float-above-tabbar {
-  bottom: 3.55rem;
+  bottom: 3.9rem;
   right: 1rem;
 }
 
