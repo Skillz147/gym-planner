@@ -53,9 +53,9 @@ export async function POST(request: Request) {
       console.warn(
         "[training] AI reply had no JSON:",
         raw.length,
-        raw.slice(0, 160),
+        raw.slice(0, 1800),
         "…",
-        raw.slice(-200),
+        raw.slice(-600),
       );
       return Response.json({ program: curated() });
     }

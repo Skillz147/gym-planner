@@ -84,9 +84,48 @@ export function extractJson(text: string): unknown {
       /* try next */
     }
   }
+  // Several JSON drafts / prose mixed together: take the best whole object.
+  const objects = topLevelObjects(text)
+    .map((o) => {
+      try {
+        return JSON.parse(o.replace(/,\s*([}\]])/g, "$1")) as { days?: unknown[] };
+      } catch {
+        return null;
+      }
+    })
+    .filter((o): o is { days?: unknown[] } => Boolean(o && Array.isArray(o.days) && o.days.length));
+  if (objects.length) {
+    return objects.sort((a, b) => (b.days?.length ?? 0) - (a.days?.length ?? 0))[0];
+  }
   const salvaged = salvageDays(body);
   if (salvaged) return salvaged;
   throw new Error("no json");
+}
+
+function topLevelObjects(text: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let start = -1;
+  let inStr = false;
+  let esc = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    if (inStr) {
+      if (esc) esc = false;
+      else if (c === "\\") esc = true;
+      else if (c === '"') inStr = false;
+      continue;
+    }
+    if (c === '"' && depth > 0) inStr = true;
+    else if (c === "{") {
+      if (depth === 0) start = i;
+      depth++;
+    } else if (c === "}" && depth > 0) {
+      depth--;
+      if (depth === 0 && start >= 0) out.push(text.slice(start, i + 1));
+    }
+  }
+  return out;
 }
 
 /** Close a truncated {"name":..,"days":[{..},{..},{.. reply after the last whole day. */

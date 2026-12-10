@@ -221,6 +221,14 @@ describe("AI plan validation", () => {
     expect(out.days.map((d) => d.label)).toEqual(["A", "B"]);
   });
 
+  it("picks the whole program out of drafts mixed with prose", () => {
+    const raw =
+      'Draft: {"days":[{"label":"A"}]} hmm, better: {"name":"Y","days":[{"label":"A","exercises":[]},{"label":"B","exercises":[]}]} done';
+    const out = extractJson(raw) as { name: string; days: unknown[] };
+    expect(out.name).toBe("Y");
+    expect(out.days).toHaveLength(2);
+  });
+
   it("rejects junk", () => {
     expect(validateAiProgram({ json: { days: [] }, profile: homeKnee })).toBeNull();
     expect(validateAiProgram({ json: "nope", profile: homeKnee })).toBeNull();

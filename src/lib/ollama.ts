@@ -125,6 +125,7 @@ export async function ollamaChatJson(
     {},
   ];
   let lastError = "ai-empty";
+  let thinkingFallback: string | null = null;
   for (const extra of attempts) {
     const res = await fetchOllama("/api/chat", {
       model,
@@ -150,9 +151,12 @@ export async function ollamaChatJson(
     }
     if (content.includes("{")) return content;
     const thinking = json.message?.thinking ?? "";
-    if (thinking.includes(`"${expectKey}"`)) return thinking;
+    // Reasoning text often holds drafts + prose; only use it if a clean
+    // answer never arrives.
+    if (thinking.includes(`"${expectKey}"`)) thinkingFallback ??= thinking;
     lastError = `ai-no-json (${json.done_reason ?? "?"}): ${content.slice(0, 160)} | thinking: ${thinking.slice(0, 120)}`;
     console.warn("[ollama]", lastError);
   }
+  if (thinkingFallback) return thinkingFallback;
   throw new Error(lastError);
 }
