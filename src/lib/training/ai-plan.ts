@@ -74,8 +74,9 @@ export function extractJson(text: string): unknown {
   const end = body.lastIndexOf("}");
   const tries: string[] = [];
   if (end > 0) {
-    tries.push(body.slice(0, end + 1));
-    tries.push(body.slice(0, end + 1).replace(/,\s*([}\]])/g, "$1"));
+    const whole = body.slice(0, end + 1);
+    tries.push(whole);
+    tries.push(repairJson(whole));
   }
   for (const t of tries) {
     try {
@@ -88,7 +89,7 @@ export function extractJson(text: string): unknown {
   const objects = topLevelObjects(text)
     .map((o) => {
       try {
-        return JSON.parse(o.replace(/,\s*([}\]])/g, "$1")) as { days?: unknown[] };
+        return JSON.parse(repairJson(o)) as { days?: unknown[] };
       } catch {
         return null;
       }
@@ -100,6 +101,18 @@ export function extractJson(text: string): unknown {
   const salvaged = salvageDays(body);
   if (salvaged) return salvaged;
   throw new Error("no json");
+}
+
+/**
+ * Fix the slips models make in long arrays: trailing commas, and a day or
+ * exercise object whose opening brace went missing (`]},"label":…` →
+ * `]},{"label":…`). "label" / "id" are always the first key of a day /
+ * exercise in our shape, so a key right after `}`/`]` + comma means a new object.
+ */
+function repairJson(text: string): string {
+  return text
+    .replace(/([}\]])\s*,\s*"(label|id)"\s*:/g, '$1,{"$2":')
+    .replace(/,\s*([}\]])/g, "$1");
 }
 
 function topLevelObjects(text: string): string[] {
@@ -151,7 +164,7 @@ function salvageDays(body: string): unknown | null {
     }
   }
   if (lastDayEnd < 0) return null;
-  const candidate = `${body.slice(0, lastDayEnd + 1)}]}`.replace(/,\s*([}\]])/g, "$1");
+  const candidate = repairJson(`${body.slice(0, lastDayEnd + 1)}]}`);
   try {
     const parsed = JSON.parse(candidate) as { days?: unknown[] };
     return Array.isArray(parsed.days) && parsed.days.length ? parsed : null;

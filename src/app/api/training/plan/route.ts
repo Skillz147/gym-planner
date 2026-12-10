@@ -42,33 +42,38 @@ export async function POST(request: Request) {
   }
 
   try {
-    const raw = await ollamaChatJson(
-      buildTrainingMessages({ profile, request: body.request?.trim() || undefined }),
-      { temperature: 0.5, numPredict: 8192 },
-    );
-    let json: unknown;
-    try {
-      json = extractJson(raw);
-    } catch {
-      console.warn(
-        "[training] AI reply had no JSON:",
-        raw.length,
-        raw.slice(0, 1800),
-        "…",
-        raw.slice(-600),
+    const messages = buildTrainingMessages({ profile, request: body.request?.trim() || undefined });
+    // Two tries: long JSON programs occasionally come back malformed.
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const raw = await ollamaChatJson(messages, {
+        temperature: attempt === 1 ? 0.5 : 0.3,
+        numPredict: 8192,
+      });
+      let json: unknown;
+      try {
+        json = extractJson(raw);
+      } catch {
+        console.warn(
+          `[training] attempt ${attempt}: AI reply had no usable JSON:`,
+          raw.length,
+          raw.slice(0, 600),
+          "…",
+          raw.slice(-300),
+        );
+        continue;
+      }
+      const validated = validateAiProgram({ json, profile, seed });
+      if (!validated) {
+        console.warn(`[training] attempt ${attempt}: AI program failed validation:`, raw.slice(0, 300));
+        continue;
+      }
+      const { replacedDays, swaps, ...program } = validated;
+      console.info(
+        `[training] AI program ok (attempt ${attempt}) · ${replacedDays} day(s) from curated · ${swaps} swap(s)`,
       );
-      return Response.json({ program: curated() });
+      return Response.json({ program });
     }
-    const validated = validateAiProgram({ json, profile, seed });
-    if (!validated) {
-      console.warn("[training] AI program failed validation — using curated:", raw.slice(0, 300));
-      return Response.json({ program: curated() });
-    }
-    const { replacedDays, swaps, ...program } = validated;
-    if (replacedDays || swaps) {
-      console.info(`[training] AI program ok · ${replacedDays} day(s) from curated · ${swaps} swap(s)`);
-    }
-    return Response.json({ program });
+    return Response.json({ program: curated() });
   } catch (err) {
     console.warn("[training] AI planning failed — using curated", err instanceof Error ? err.message : err);
     return Response.json({ program: curated() });

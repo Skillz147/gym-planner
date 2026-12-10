@@ -229,6 +229,14 @@ describe("AI plan validation", () => {
     expect(out.days).toHaveLength(2);
   });
 
+  it("repairs a day whose opening brace went missing", () => {
+    const raw =
+      '{"name":"Z","days":[{"label":"Upper A","exercises":[{"id":"ex-bench","sets":4,"reps":[6,10]},"id":"ex-row","sets":3}]},"label":"Lower A","exercises":[{"id":"ex-squat","sets":4,"reps":[6,10]}]}],"rationale":["x"]}';
+    const out = extractJson(raw) as { days: { label: string; exercises: unknown[] }[] };
+    expect(out.days.map((d) => d.label)).toEqual(["Upper A", "Lower A"]);
+    expect(out.days[0]!.exercises).toHaveLength(2);
+  });
+
   it("rejects junk", () => {
     expect(validateAiProgram({ json: { days: [] }, profile: homeKnee })).toBeNull();
     expect(validateAiProgram({ json: "nope", profile: homeKnee })).toBeNull();
