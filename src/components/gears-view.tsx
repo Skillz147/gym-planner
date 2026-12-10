@@ -29,6 +29,7 @@ import type { GuestEquipment, GuestGym, GuestStore } from "@/lib/guest/types";
 import { compressImageFile, readFileAsDataUrl } from "@/lib/image-compress";
 import { cn } from "@/lib/utils";
 import { ConfirmDialog } from "./confirm-dialog";
+import { SheetFrame } from "./sheet-frame";
 import { SheetHeader } from "./sheet-header";
 import { NotConfigured } from "./ui/not-configured";
 
@@ -51,28 +52,16 @@ function SheetShell({
   onClose: () => void;
   children: React.ReactNode;
 }) {
-  if (!open) return null;
-
   return (
-    <div className="gp-sheet-root">
-      <button
-        type="button"
-        className="gp-sheet-backdrop"
-        aria-label="Close"
-        onClick={onClose}
+    <SheetFrame open={open} onClose={onClose}>
+      <SheetHeader
+        icon={Wrench}
+        title={title}
+        subtitle={subtitle}
+        onClose={onClose}
       />
-      <section className="gp-sheet-panel">
-        <SheetHeader
-          icon={Wrench}
-          title={title}
-          subtitle={subtitle}
-          onClose={onClose}
-        />
-        <div className="space-y-3 overflow-y-auto px-5 pb-[max(1.25rem,var(--sab))] pt-3">
-          {children}
-        </div>
-      </section>
-    </div>
+      <div className="space-y-3 overflow-y-auto px-5 pb-5 pt-3">{children}</div>
+    </SheetFrame>
   );
 }
 

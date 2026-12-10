@@ -11,6 +11,7 @@ import { updateCheckInGoals } from "@/lib/guest/repository";
 import type { CheckInRewardId, GuestCheckInState } from "@/lib/guest/types";
 import { TROPHY_CATALOG, rarityLabel } from "@/lib/trophies";
 import { cn } from "@/lib/utils";
+import { SheetFrame } from "./sheet-frame";
 import { SheetHeader, SheetSectionLabel } from "./sheet-header";
 import { TrophyBadge, TrophyRarityChip } from "./trophy-badge";
 
@@ -59,8 +60,6 @@ export function RewardsSheet({
   );
   const weekPct = Math.min(100, Math.round((snap.weekDone / snap.weeklyGoal) * 100));
 
-  if (!open) return null;
-
   function run(action: () => Promise<unknown>) {
     startTransition(async () => {
       await action();
@@ -69,14 +68,7 @@ export function RewardsSheet({
   }
 
   return (
-    <div className="gp-sheet-root">
-      <button
-        type="button"
-        className="gp-sheet-backdrop"
-        aria-label="Close trophies"
-        onClick={onClose}
-      />
-      <section className="gp-sheet-panel">
+    <SheetFrame open={open} onClose={onClose} closeLabel="Close trophies">
         <SheetHeader
           icon={Trophy}
           eyebrow="Rewards"
@@ -90,7 +82,7 @@ export function RewardsSheet({
           closeLabel="Close trophies"
         />
 
-        <div className="overflow-y-auto px-5 pb-[max(1.25rem,var(--sab))] pt-3">
+        <div className="overflow-y-auto px-5 pb-5 pt-3">
           <p className="rounded-2xl border border-primary/20 bg-primary/10 px-3.5 py-3 text-xs leading-relaxed text-muted-foreground">
             Hard-earned only. No first-check-in medals. Streak trophies start at{" "}
             <span className="font-semibold text-primary">7 days</span>. Miss a
@@ -209,8 +201,7 @@ export function RewardsSheet({
             </ul>
           </div>
         </div>
-      </section>
-    </div>
+    </SheetFrame>
   );
 }
 

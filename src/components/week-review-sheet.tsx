@@ -4,6 +4,7 @@ import { CalendarRange } from "lucide-react";
 import { buildWeekReview } from "@/lib/week-review";
 import type { GuestStore } from "@/lib/guest/types";
 import { cn } from "@/lib/utils";
+import { SheetFrame } from "./sheet-frame";
 import { SheetHeader } from "./sheet-header";
 
 export function WeekReviewSheet({
@@ -15,20 +16,11 @@ export function WeekReviewSheet({
   onClose: () => void;
   guest: GuestStore;
 }) {
-  if (!open) return null;
-
   const review = buildWeekReview(guest);
   const unit = guest.profile.units === "imperial" ? "lb" : "kg";
 
   return (
-    <div className="gp-sheet-root">
-      <button
-        type="button"
-        className="gp-sheet-backdrop"
-        aria-label="Close"
-        onClick={onClose}
-      />
-      <section className="gp-sheet-panel">
+    <SheetFrame open={open} onClose={onClose}>
         <SheetHeader
           icon={CalendarRange}
           eyebrow="Week in review"
@@ -37,7 +29,7 @@ export function WeekReviewSheet({
           onClose={onClose}
         />
 
-        <div className="overflow-y-auto px-5 pb-[max(1.25rem,var(--sab))] pt-3">
+        <div className="overflow-y-auto px-5 pb-5 pt-3">
           <p className="text-sm leading-relaxed text-muted-foreground">
             {review.summary}
           </p>
@@ -107,7 +99,6 @@ export function WeekReviewSheet({
             </p>
           )}
         </div>
-      </section>
-    </div>
+    </SheetFrame>
   );
 }

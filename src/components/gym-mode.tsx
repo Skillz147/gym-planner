@@ -16,6 +16,7 @@ import {
 } from "@/lib/wake-lock";
 import { formatInTimezone } from "@/lib/timezone";
 import { cn } from "@/lib/utils";
+import { SheetFrame } from "./sheet-frame";
 import { SheetHeader } from "./sheet-header";
 
 export function GymMode({
@@ -115,7 +116,7 @@ export function GymMode({
     return () => window.clearInterval(id);
   }, [restLeft > 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!open || !current) return null;
+  if (!current) return null;
 
   const done = loggedSets.filter((s) => s.exercise_id === current.row.exercise_id);
   const vals = inputs[current.row.exercise_id] ?? { weight: 20, reps: 10 };
@@ -196,14 +197,13 @@ export function GymMode({
   const restSec = String(restLeft % 60).padStart(2, "0");
 
   return (
-    <div className="gp-sheet-root" style={{ zIndex: 60 }}>
-      <button
-        type="button"
-        className="gp-sheet-backdrop"
-        aria-label="Exit gym mode"
-        onClick={onClose}
-      />
-      <section className="gp-sheet-panel gp-gym-sheet">
+    <SheetFrame
+      open={open}
+      onClose={onClose}
+      closeLabel="Exit gym mode"
+      zIndex={60}
+      panelClassName="gp-gym-sheet"
+    >
         <SheetHeader
           icon={Zap}
           eyebrow="Gym Mode"
@@ -220,7 +220,7 @@ export function GymMode({
         />
 
         {resting ? (
-          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-6 pb-[max(1.25rem,var(--sab))]">
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-6 pb-5">
             <Timer className="h-10 w-10 text-primary" />
             <p className="text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground">
               Rest
@@ -240,7 +240,7 @@ export function GymMode({
             </button>
           </div>
         ) : (
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-[max(1.25rem,var(--sab))] pt-3">
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-5 pt-3">
             <div className="mb-4 flex items-center justify-between gap-2">
               <button
                 type="button"
@@ -371,7 +371,6 @@ export function GymMode({
             </div>
           </div>
         )}
-      </section>
-    </div>
+    </SheetFrame>
   );
 }

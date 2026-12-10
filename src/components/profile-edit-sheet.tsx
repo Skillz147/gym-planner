@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { UserRound } from "lucide-react";
+import { SheetFrame } from "./sheet-frame";
 import { SheetHeader } from "./sheet-header";
 import {
   SEX_OPTIONS,
@@ -136,14 +137,7 @@ export function ProfileEditSheet({
   }
 
   return (
-    <div className="gp-sheet-root">
-      <button
-        type="button"
-        className="gp-sheet-backdrop"
-        aria-label="Close"
-        onClick={onClose}
-      />
-      <section className="gp-sheet-panel">
+    <SheetFrame open={open} onClose={onClose}>
         <SheetHeader
           icon={UserRound}
           eyebrow="Athlete"
@@ -152,7 +146,7 @@ export function ProfileEditSheet({
           onClose={onClose}
         />
 
-        <div className="space-y-3 overflow-y-auto px-5 pb-[max(1.25rem,var(--sab))] pt-3">
+        <div className="space-y-3 overflow-y-auto px-5 pb-5 pt-3">
           <label className="block text-sm">
             Trainer name
             <input
@@ -363,7 +357,6 @@ export function ProfileEditSheet({
             {pending ? "Saving…" : "Save"}
           </button>
         </div>
-      </section>
-    </div>
+    </SheetFrame>
   );
 }

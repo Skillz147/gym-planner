@@ -6,6 +6,7 @@ import { ensureWeeklyDiet } from "@/lib/guest/repository";
 import { goalLabel } from "@/lib/plan-generator";
 import type { GuestDietPlan, GuestProfile } from "@/lib/guest/types";
 import { cn } from "@/lib/utils";
+import { SheetFrame } from "./sheet-frame";
 import { SheetHeader } from "./sheet-header";
 
 export function DietSheet({
@@ -54,19 +55,10 @@ export function DietSheet({
     setOpenDay(dietPlan?.days[0]?.id ?? null);
   }, [open, dietPlan]);
 
-  if (!open) return null;
-
   const goal = profile.goal ? goalLabel(profile.goal) : "General fitness";
 
   return (
-    <div className="gp-sheet-root">
-      <button
-        type="button"
-        className="gp-sheet-backdrop"
-        aria-label="Close"
-        onClick={onClose}
-      />
-      <section className="gp-sheet-panel">
+    <SheetFrame open={open} onClose={onClose}>
         <SheetHeader
           icon={UtensilsCrossed}
           eyebrow="Meal plan"
@@ -79,7 +71,7 @@ export function DietSheet({
           onClose={onClose}
         />
 
-        <div className="gp-sheet-body space-y-3 overflow-y-auto px-5 pb-[max(1.25rem,var(--sab))] pt-3 md:px-6 md:pb-6">
+        <div className="gp-sheet-body space-y-3 overflow-y-auto px-5 pb-5 pt-3 md:px-6 md:pb-6">
           {ensuring && !dietPlan ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               Building this week’s meals…
@@ -148,7 +140,6 @@ export function DietSheet({
             </p>
           )}
         </div>
-      </section>
-    </div>
+    </SheetFrame>
   );
 }

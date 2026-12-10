@@ -16,6 +16,7 @@ import {
 } from "@/lib/session-workout";
 import { formatInTimezone } from "@/lib/timezone";
 import { cn } from "@/lib/utils";
+import { SheetFrame } from "./sheet-frame";
 import { SheetHeader } from "./sheet-header";
 
 function formatRest(seconds: number): string {
@@ -281,14 +282,7 @@ function SessionDetailSheet({
     });
 
   return (
-    <div className="gp-sheet-root">
-      <button
-        type="button"
-        className="gp-sheet-backdrop"
-        aria-label="Close"
-        onClick={onClose}
-      />
-      <section className="gp-sheet-panel">
+    <SheetFrame open={open} onClose={onClose}>
         <SheetHeader
           icon={Dumbbell}
           eyebrow={workout.planDay.focus || "Session"}
@@ -301,7 +295,7 @@ function SessionDetailSheet({
           onClose={onClose}
         />
 
-        <div className="overflow-y-auto px-5 pb-[max(1.25rem,var(--sab))] pt-3">
+        <div className="overflow-y-auto px-5 pb-5 pt-3">
 
           <ol className="space-y-2.5">
             {rows.map(({ row, meta, index }) => (
@@ -364,8 +358,7 @@ function SessionDetailSheet({
             </button>
           ) : null}
         </div>
-      </section>
-    </div>
+    </SheetFrame>
   );
 }
 
