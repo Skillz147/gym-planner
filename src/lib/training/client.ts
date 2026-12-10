@@ -122,7 +122,9 @@ export async function requestSessionFeedback(workoutId: string): Promise<GuestSt
     if (!json.feedback) return null;
     const next: SessionFeedback = {
       ...workout.feedback,
-      headline: json.feedback.headline,
+      // The headline stays rule-based (always factually right); the coach
+      // rewrites the message in the athlete's tone.
+      headline: workout.feedback.headline,
       message: json.feedback.message,
       highlights: [...workout.feedback.highlights, ...(json.feedback.tips ?? [])].slice(0, 5),
       source: "ai",
