@@ -65,6 +65,13 @@ export const MEAL_TEMPLATES: MealTemplate[] = [
   t("dinner", WA, "Beans porridge & eggs", [["beans_porridge", 1], ["egg", 1]]),
   t("dinner", WA, "Grilled tilapia, plantain & salad", [["tilapia", 1], ["plantain_boiled", 1], ["salad", 1]]),
   t("dinner", WA, "Kenkey, fish & pepper", [["kenkey", 0.5], ["tilapia", 1], ["salad", 1]], GH),
+  // ── West Africa: vegetarian-friendly ────────────────────────────────
+  t("lunch", WA, "Beans & plantain with egg", [["beans_boiled", 1], ["plantain_boiled", 1], ["egg", 1]]),
+  t("lunch", WA, "Jollof rice, moi moi & salad", [["jollof_rice", 1], ["moi_moi", 1], ["salad", 1]]),
+  t("lunch", WA, "Rice & beans with stew", [["rice", 1], ["beans_boiled", 1], ["tomato_stew", 0.5], ["salad", 1]]),
+  t("dinner", WA, "Egg stew & boiled yam", [["egg", 2], ["tomato_stew", 0.5], ["yam_boiled", 1], ["cucumber_garden_egg", 1]]),
+  t("dinner", WA, "Moi moi & boiled plantain", [["moi_moi", 1], ["plantain_boiled", 0.5], ["salad", 1]]),
+  t("dinner", WA, "Beans & boiled yam", [["beans_boiled", 1], ["yam_boiled", 0.5], ["cucumber_garden_egg", 1]]),
   // ── West Africa: snacks ─────────────────────────────────────────────
   t("snack", WA, "Groundnuts & banana", [["groundnuts", 1], ["banana", 1]]),
   t("snack", WA, "Yoghurt & pawpaw", [["yogurt", 1], ["pawpaw", 1]]),

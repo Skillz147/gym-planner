@@ -121,12 +121,12 @@ export function substituteItems(
       out.push(item);
       continue;
     }
-    const candidates = pool.filter(
-      (c) => c.role === f.role && c.slots.includes(slot) && !used.has(c.id),
-    );
-    const regional = candidates.find((c) => c.regions.includes(region));
+    // Best like-for-like swap: same role + slot, leanest first, local foods favoured.
+    const score = (c: Food) => density(c) + (c.regions.includes(region) ? 0.03 : 0);
+    const candidates = pool
+      .filter((c) => c.role === f.role && c.slots.includes(slot) && !used.has(c.id))
+      .sort((a, b) => score(b) - score(a));
     const pick =
-      regional ??
       candidates[0] ??
       (f.role === "protein" || f.role === "dish"
         ? pool.find((c) => c.role === "protein" && c.slots.includes(slot) && !used.has(c.id))
@@ -359,6 +359,17 @@ function templatesFor(
   return leanList.length >= 3 ? leanList : pick;
 }
 
+/** "Beans, boiled yam & salad" style name from the foods in a meal. */
+export function mealNameFromItems(items: PlanItem[]): string {
+  const names = items
+    .slice(0, 3)
+    .map((i) => FOOD_BY_ID[i.food_id]?.name.replace(/\s*\(.*?\)\s*/g, " ").split(/\s*\/\s*/)[0]!.trim())
+    .filter(Boolean) as string[];
+  if (names.length <= 1) return names[0] ?? "Meal";
+  const lower = names.map((n, i) => (i === 0 ? n : n.charAt(0).toLowerCase() + n.slice(1)));
+  return `${lower.slice(0, -1).join(", ")} & ${lower[lower.length - 1]}`;
+}
+
 /** Default training weekdays (Monday = 0) for N sessions per week. */
 export function defaultTrainingDays(daysPerWeek: number | null | undefined): number[] {
   const n = Math.min(7, Math.max(0, Math.round(daysPerWeek ?? 3)));
@@ -409,9 +420,10 @@ export function planCuratedDays(input: {
         input.prefs,
         slot,
       );
+      const swapped = base.some((i, n) => i.food_id !== tpl.items[n]?.[0]);
       return {
         slot,
-        name: tpl.name,
+        name: swapped ? mealNameFromItems(base) : tpl.name,
         items: fitMeal(base, slotTarget(slot, input.targets)),
         note: training ? TRAINING_NOTE[slot] : undefined,
       };

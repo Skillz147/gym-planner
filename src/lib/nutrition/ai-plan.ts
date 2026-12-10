@@ -10,6 +10,7 @@ import {
   buildCuratedPlan,
   fitMeal,
   goalNoteFor,
+  mealNameFromItems,
   mealMacros,
   nutritionTips,
   resolveDays,
@@ -198,9 +199,10 @@ export function validateAiPlan(input: {
         foodAllowed(FOOD_BY_ID[i.food_id]!, input.preferences),
       );
       if (!safe.length) return fb;
+      const swapped = safe.some((i, n) => i.food_id !== known[n]?.food_id);
       return {
         slot,
-        name: m.name?.trim() || fb.name,
+        name: swapped ? mealNameFromItems(safe) : m.name?.trim() || fb.name,
         items: safe,
         note: m.note?.trim() || fb.note,
       };

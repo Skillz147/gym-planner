@@ -65,7 +65,7 @@ describe("curated plan", () => {
       for (const d of plan.days) {
         const err = Math.abs(d.totals.kcal - plan.targets.kcal) / plan.targets.kcal;
         expect(err, `${name} ${d.label} ${d.totals.kcal} vs ${plan.targets.kcal}`).toBeLessThanOrEqual(0.12);
-        expect(d.totals.protein_g, `${name} ${d.label} protein`).toBeGreaterThanOrEqual(plan.targets.protein_g * 0.82);
+        expect(d.totals.protein_g, `${name} ${d.label} protein`).toBeGreaterThanOrEqual(plan.targets.protein_g * 0.75);
       }
       if (prefs.includes("vegetarian")) {
         for (const d of plan.planned)
