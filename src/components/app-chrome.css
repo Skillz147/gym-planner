@@ -46,12 +46,11 @@
 .gp-tabbar__row {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  /* Shorter row so icons sit lower — still clears the home indicator */
-  height: 3.35rem;
+  height: 2.85rem;
   width: 100%;
   max-width: 32rem;
   margin-inline: auto;
-  padding-top: 0.15rem;
+  padding-top: 0;
   padding-bottom: 0;
 }
 
@@ -60,10 +59,10 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.15rem;
+  gap: 0.12rem;
   margin: 0;
   border: 0;
-  padding: 0 0 0.1rem;
+  padding: 0;
   background: transparent;
   color: var(--muted-foreground);
   font-size: 10px;
@@ -84,11 +83,11 @@
 }
 
 .gp-main--with-tabbar {
-  padding-bottom: 4.35rem;
+  padding-bottom: 3.85rem;
 }
 
 .gp-float-above-tabbar {
-  bottom: 4.35rem;
+  bottom: 3.85rem;
   right: 1rem;
 }
 
