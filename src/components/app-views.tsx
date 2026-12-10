@@ -16,6 +16,8 @@ import { OnboardingWizard } from "./onboarding-wizard";
 import { BuddyIntro } from "./buddy-intro";
 import { NotificationPrompt } from "./notification-prompt";
 import { SyncAccountPrompt } from "./sync-account-prompt";
+import { AuthNotice } from "./auth-notice";
+import { GoogleButton } from "./ui/google-button";
 import { AppLoading } from "./brand/app-loading";
 import { AppHeader } from "./app-header";
 import { GymPlannerLogo } from "./brand/gym-planner-logo";
@@ -55,7 +57,6 @@ import type { CheckInRewardId, GuestTrophy } from "@/lib/guest/types";
 import {
   migrateGuestIfNeeded,
   signInWithEmailPassword,
-  signInWithGoogle,
   signOut,
   signUpWithEmailPassword,
 } from "@/lib/auth-client";
@@ -234,6 +235,7 @@ export function AppViews() {
       {tab === "settings" && <SettingsView flags={flags} guest={guest} setGuest={setGuest} />}
     </div>
     <NotificationPrompt />
+    <AuthNotice />
     <SyncAccountPrompt onOpenSettings={() => setTab("settings")} />
     <RewardsSheet
       open={rewardsOpen}
@@ -766,14 +768,6 @@ function SettingsView({
   const [showEmail, setShowEmail] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
 
-  async function google() {
-    setBusy(true);
-    setMsg("");
-    const { error } = await signInWithGoogle();
-    if (error) setMsg(error);
-    setBusy(false);
-  }
-
   async function signUp() {
     setBusy(true);
     setMsg("");
@@ -883,14 +877,7 @@ function SettingsView({
           <p className="text-xs text-muted-foreground">
             Google is the fastest way to keep Buddy and your plan everywhere.
           </p>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void google()}
-            className="w-full rounded-2xl bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-          >
-            {busy ? "Opening Google…" : "Continue with Google"}
-          </button>
+          <GoogleButton onError={setMsg} />
           <button
             type="button"
             className="w-full text-center text-xs font-medium text-muted-foreground underline"

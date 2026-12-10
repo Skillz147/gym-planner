@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Cloud, X } from "lucide-react";
-import { signInWithGoogle } from "@/lib/auth-client";
+import { GoogleButton } from "./ui/google-button";
 import { useApp } from "./providers/app-provider";
 
 const DISMISS_KEY = "gym-planner-sync-prompt-dismissed";
@@ -10,7 +10,6 @@ const DISMISS_KEY = "gym-planner-sync-prompt-dismissed";
 export function SyncAccountPrompt({ onOpenSettings }: { onOpenSettings: () => void }) {
   const { flags, user } = useApp();
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
   useEffect(() => {
@@ -33,16 +32,6 @@ export function SyncAccountPrompt({ onOpenSettings }: { onOpenSettings: () => vo
       /* ignore */
     }
     setOpen(false);
-  }
-
-  async function google() {
-    setBusy(true);
-    setErr("");
-    const { error } = await signInWithGoogle();
-    if (error) {
-      setErr(error);
-      setBusy(false);
-    }
   }
 
   return (
@@ -71,14 +60,7 @@ export function SyncAccountPrompt({ onOpenSettings }: { onOpenSettings: () => vo
             </p>
             {err ? <p className="mt-2 text-xs text-red-400">{err}</p> : null}
             <div className="mt-3 flex flex-col gap-2">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void google()}
-                className="w-full rounded-2xl bg-primary py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-              >
-                {busy ? "Opening Google…" : "Continue with Google"}
-              </button>
+              <GoogleButton onError={setErr} />
               <button
                 type="button"
                 onClick={() => {

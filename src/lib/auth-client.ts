@@ -5,23 +5,32 @@ import { getPublicEnv } from "@/lib/env.public";
 import type { GuestStore } from "@/lib/guest/types";
 
 function appUrl(): string {
+  // The browser origin is what holds the PKCE cookies, so it must be the redirect target.
+  if (typeof window !== "undefined") return window.location.origin;
   const env = getPublicEnv();
   if (env.NEXT_PUBLIC_APP_URL) return env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
-  if (typeof window !== "undefined") return window.location.origin;
   return "http://localhost:3000";
 }
 
-export async function signInWithGoogle(): Promise<{ error?: string }> {
+export const SIGN_IN_ERROR = "We couldn't sign you in. Please try again.";
+
+export async function signInWithGoogle(
+  next = "/",
+): Promise<{ error?: string }> {
   const supabase = createClient();
   if (!supabase) return { error: "Accounts are unavailable right now." };
-  const { error } = await supabase.auth.signInWithOAuth({
-    provider: "google",
-    options: {
-      redirectTo: `${appUrl()}/auth/callback?next=/`,
-      queryParams: { access_type: "offline", prompt: "consent" },
-    },
-  });
-  return { error: error?.message };
+  try {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: `${appUrl()}/auth/callback?next=${encodeURIComponent(next)}`,
+        queryParams: { prompt: "select_account" },
+      },
+    });
+    return error ? { error: SIGN_IN_ERROR } : {};
+  } catch {
+    return { error: SIGN_IN_ERROR };
+  }
 }
 
 export async function signInWithEmailPassword(
@@ -69,6 +78,8 @@ export async function migrateGuestIfNeeded(guest: GuestStore): Promise<boolean> 
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return false;
+  // A blank guest profile must never overwrite an existing account.
+  if (!guest.profile.onboarding_completed_at) return false;
   const key = `gym-planner-migrated-${user.id}`;
   try {
     if (localStorage.getItem(key) === "1") return false;
