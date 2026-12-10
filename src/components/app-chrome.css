@@ -37,10 +37,13 @@
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 50;
+  z-index: 40;
   margin: 0;
   border-top: 1px solid var(--border);
   background: var(--background);
+  /* Fill the home-indicator band so nothing black peeks under the tabs */
+  padding-bottom: constant(safe-area-inset-bottom);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 .gp-tabbar__row {
@@ -83,11 +86,11 @@
 }
 
 .gp-main--with-tabbar {
-  padding-bottom: 3.85rem;
+  padding-bottom: calc(2.85rem + env(safe-area-inset-bottom, 0px) + 1rem);
 }
 
 .gp-float-above-tabbar {
-  bottom: 3.85rem;
+  bottom: calc(2.85rem + env(safe-area-inset-bottom, 0px) + 1rem);
   right: 1rem;
 }
 
@@ -309,26 +312,20 @@
   }
 }
 
-/* Sheets: phone bottom-sheet → wide centered desktop panel */
+/* Sheets: phone bottom-sheet → wide centered desktop panel
+   Same model as onboarding: panel pins to bottom:0; safe-area lives on footers. */
 .gp-sheet-root {
   position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 50;
+  inset: 0;
+  z-index: 60;
   width: 100%;
-  height: 100%;
   margin: 0;
   padding: 0;
 }
 
 .gp-sheet-backdrop {
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
+  inset: 0;
   margin: 0;
   border: 0;
   background: rgba(0, 0, 0, 0.55);
@@ -347,14 +344,12 @@
   max-width: none;
   max-height: min(92dvh, 100%);
   margin: 0;
+  padding: 0;
   flex-direction: column;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--primary) 18%, var(--border));
   border-bottom: 0;
   border-radius: 1.75rem 1.75rem 0 0;
-  /* Paint through the home indicator so the sheet starts at the real bottom */
-  padding-bottom: constant(safe-area-inset-bottom);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
   background:
     linear-gradient(
       180deg,

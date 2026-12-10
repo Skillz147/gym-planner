@@ -348,7 +348,7 @@ export function GymMode({
               </p>
             </div>
 
-            <div className="shrink-0 space-y-2.5 border-t border-border px-5 pb-5 pt-3">
+            <div className="shrink-0 space-y-2.5 border-t border-border px-5 pb-[calc(var(--sab)+0.75rem)] pt-3">
               <button
                 type="button"
                 onClick={logSet}

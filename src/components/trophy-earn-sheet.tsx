@@ -106,7 +106,7 @@ export function TrophyEarnSheet({
           </button>
         </div>
 
-        <div className="overflow-y-auto px-5 pb-[max(1.5rem,var(--sab))] pt-2">
+        <div className="overflow-y-auto px-5 pb-[calc(var(--sab)+0.75rem)] pt-2">
           <div className="flex flex-col items-center text-center">
             <TrophyBadge trophy={trophy} size="lg" />
             <div className="mt-4">

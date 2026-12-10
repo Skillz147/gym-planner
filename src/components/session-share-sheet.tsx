@@ -77,7 +77,7 @@ export function SessionShareSheet({
           </button>
         </div>
 
-        <div className="overflow-y-auto px-5 pb-[max(1.5rem,var(--sab))] pt-2">
+        <div className="overflow-y-auto px-5 pb-[calc(var(--sab)+0.75rem)] pt-2">
           <h2 className="font-display text-3xl font-bold tracking-tight">
             {summary.title}
           </h2>

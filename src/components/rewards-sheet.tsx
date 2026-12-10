@@ -82,7 +82,7 @@ export function RewardsSheet({
           closeLabel="Close trophies"
         />
 
-        <div className="overflow-y-auto px-5 pb-5 pt-3">
+        <div className="overflow-y-auto px-5 pb-[calc(var(--sab)+0.75rem)] pt-3">
           <p className="rounded-2xl border border-primary/20 bg-primary/10 px-3.5 py-3 text-xs leading-relaxed text-muted-foreground">
             Hard-earned only. No first-check-in medals. Streak trophies start at{" "}
             <span className="font-semibold text-primary">7 days</span>. Miss a

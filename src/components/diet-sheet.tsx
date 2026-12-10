@@ -71,7 +71,7 @@ export function DietSheet({
           onClose={onClose}
         />
 
-        <div className="gp-sheet-body space-y-3 overflow-y-auto px-5 pb-5 pt-3 md:px-6 md:pb-6">
+        <div className="gp-sheet-body space-y-3 overflow-y-auto px-5 pb-[calc(var(--sab)+0.75rem)] pt-3 md:px-6 md:pb-6">
           {ensuring && !dietPlan ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               Building this week’s meals…

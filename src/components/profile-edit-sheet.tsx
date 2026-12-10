@@ -146,7 +146,7 @@ export function ProfileEditSheet({
           onClose={onClose}
         />
 
-        <div className="space-y-3 overflow-y-auto px-5 pb-5 pt-3">
+        <div className="space-y-3 overflow-y-auto px-5 pb-[calc(var(--sab)+0.75rem)] pt-3">
           <label className="block text-sm">
             Trainer name
             <input

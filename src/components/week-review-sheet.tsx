@@ -29,7 +29,7 @@ export function WeekReviewSheet({
           onClose={onClose}
         />
 
-        <div className="overflow-y-auto px-5 pb-5 pt-3">
+        <div className="overflow-y-auto px-5 pb-[calc(var(--sab)+0.75rem)] pt-3">
           <p className="text-sm leading-relaxed text-muted-foreground">
             {review.summary}
           </p>

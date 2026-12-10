@@ -9,6 +9,7 @@ import { dicebearAvatarUrl } from "@/lib/avatar";
 import { cn } from "@/lib/utils";
 import { BuddyMark } from "./brand/buddy-mark";
 import { GymPlannerMark } from "./brand/gym-planner-mark";
+import { SheetFrame } from "./sheet-frame";
 import { NotConfigured } from "./ui/not-configured";
 import { useApp } from "./providers/app-provider";
 import { useBuddyChat } from "./providers/buddy-chat-provider";
@@ -180,7 +181,12 @@ export function BuddyChatPanel({
         )}
       </div>
 
-      <div className="flex shrink-0 items-center gap-2 bg-background pt-3">
+      <div
+        className={cn(
+          "flex shrink-0 items-center gap-2 bg-background pt-3",
+          compact ? "pb-[calc(var(--sab)+0.75rem)]" : "pb-1",
+        )}
+      >
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-background">
           <GymPlannerMark className="h-5 w-5" />
         </div>
@@ -246,20 +252,17 @@ export function BuddyWidget() {
   return (
     <>
       {widgetOpen && (
-        <div className="gp-sheet-root">
-          <button
-            type="button"
-            className="gp-sheet-backdrop"
-            aria-label="Close chat"
-            onClick={() => setWidgetOpen(false)}
+        <SheetFrame
+          open={widgetOpen}
+          onClose={() => setWidgetOpen(false)}
+          closeLabel="Close chat"
+          panelClassName="bg-background px-4 pt-3 md:h-[min(88dvh,720px)]"
+        >
+          <BuddyChatPanel
+            compact
+            onClose={() => setWidgetOpen(false)}
           />
-          <section className="gp-sheet-panel bg-background px-4 pb-[max(0.75rem,var(--sab))] pt-3 md:h-[min(88dvh,720px)]">
-            <BuddyChatPanel
-              compact
-              onClose={() => setWidgetOpen(false)}
-            />
-          </section>
-        </div>
+        </SheetFrame>
       )}
 
       {!widgetOpen && (
