@@ -26,6 +26,27 @@ export function SheetFrame({
     setMounted(true);
   }, []);
 
+  // Chat / sheet focus can resize the visual viewport on iOS and leave the
+  // fixed tab bar permanently shifted. Lock scroll while open and clean up
+  // focus + scroll when the sheet closes.
+  useEffect(() => {
+    if (!open || !mounted) return;
+
+    const { body, documentElement } = document;
+    const prevBodyOverflow = body.style.overflow;
+    const prevHtmlOverflow = documentElement.style.overflow;
+    body.style.overflow = "hidden";
+    documentElement.style.overflow = "hidden";
+
+    return () => {
+      body.style.overflow = prevBodyOverflow;
+      documentElement.style.overflow = prevHtmlOverflow;
+      const active = document.activeElement;
+      if (active instanceof HTMLElement) active.blur();
+      window.scrollTo(0, 0);
+    };
+  }, [open, mounted]);
+
   if (!open || !mounted) return null;
 
   return createPortal(
